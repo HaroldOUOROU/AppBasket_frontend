@@ -5,6 +5,9 @@ import Home from "./pages/Home";
 import Accueil from "./pages/visiteur/Accueil";
 import AnnuaireClub from "./pages/visiteur/AnnuaireClub";
 import Actualite from "./pages/visiteur/Actualite";
+import MonCompte from "./pages/visiteur/MonCompte";
+import PublicationDetail from "./pages/visiteur/PublicationDetail";
+import SplashScreen from "./components/SplashScreen";
 
 // Pages club
 import VueInfos from "./pages/visiteur/SectionClub/VueClubApropos";
@@ -44,21 +47,34 @@ import RegisterUser from "./pages/Login/Login user/RegisterUser.jsx";
 import ForgotPassword from "./pages/Login/Login user/ForgotPassword.jsx";
 import LoginCoach from "./pages/Login/Login coach/LoginCoach.jsx";
 import RegisterCoach from "./pages/Login/Login coach/RegisterCoach.jsx";
-// import LoginAdmin from "./pages/Login/loginAdmin";
+import LoginAdmin from "./pages/Login/LoginAdmin.jsx";
 
 function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* Home */}
-        <Route path="/" element={<Home />} />
+        {/* Accueil comme page d'entrée */}
+        <Route
+          path="/"
+          element={
+            <SplashScreen
+              onlyOnce={false}
+              videoSrc="/videos/merv.mp4"
+              targetPath="/accueil"
+            >
+              <Accueil />
+            </SplashScreen>
+          }
+        />
 
         {/* Visiteur */}
         <Route path="/accueil" element={<Accueil />} />
         <Route path="/actualites" element={<Actualite />} />
         <Route path="/clubs" element={<AnnuaireClub />} />
+        <Route path="/mon-compte" element={<MonCompte />} />
+        <Route path="/publications/:id" element={<PublicationDetail />} />
 
-        {/*  ROUTES CLUB AVEC ID */}
+        {/* Routes club avec ID */}
         <Route path="/clubs/:id">
           <Route index element={<VueInfos />} />
           <Route path="vueApropos" element={<VueInfos />} />
@@ -101,8 +117,7 @@ function App() {
         <Route path="/forgot-Password" element={<ForgotPassword />} />
         <Route path="/loginCoach" element={<LoginCoach />} />
         <Route path="/registerCoach" element={<RegisterCoach />} />
-
-        {/* <Route path="/loginAdmin" element={<LoginAdmin />} /> */}
+        <Route path="/loginAdmin" element={<LoginAdmin />} />
       </Routes>
     </BrowserRouter>
   );

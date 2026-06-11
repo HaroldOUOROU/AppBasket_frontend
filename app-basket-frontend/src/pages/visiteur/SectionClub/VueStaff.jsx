@@ -1,221 +1,128 @@
-import NavBar from "../../../components/NavBar";
+import { useState, useEffect } from "react";
+import { useParams, Link } from "react-router-dom";
+import NavBarClub from "../../../components/NavBarClub";
 import Footer from "../../../components/Footer";
 import HeaderClub from "../../../components/HeaderClub";
 import OngletsClub from "../../../components/OngletsClub";
+import { clubsApi } from "../../../services/api";
 
-const ordreRoles = [
-  "Entraîneur Principal",
-  "Entraîneur Adjoint",
-  "Préparateur Physique",
-  "Kinésithérapeute",
-  "Manager Sportif",
-  "Secrétaire Général",
-];
+const BACKEND = import.meta.env.VITE_API_URL?.replace("/api", "") || "http://localhost:8000";
 
-const sections = [
-  {
-    titre: "Direction Technique",
-    roles: ["Entraîneur Principal", "Entraîneur Adjoint"],
-  },
-  {
-    titre: "Performance & Santé",
-    roles: ["Préparateur Physique", "Kinésithérapeute"],
-  },
-  {
-    titre: "Administration",
-    roles: ["Manager Sportif", "Secrétaire Général"],
-  },
-];
+export default function VueStaff() {
+  const { id } = useParams();
+  const [club, setClub]   = useState(null);
+  const [staff, setStaff] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-const staff = [
-  {
-    nom: "Boss Tossou",
-    poste: "Entraîneur Principal",
-    experience: "12 ans",
-    licence: "BB-2024-0012",
-    biographie: "Visionnaire et spécialiste de la formation des jeunes.",
-    photo: null,
-  },
-  {
-    nom: "Patrick Koudoro",
-    poste: "Entraîneur Adjoint",
-    experience: "9 ans",
-    licence: "BB-2024-0020",
-    biographie: "Spécialiste du coaching et du développement tactique.",
-    photo: null,
-  },
-  {
-    nom: "Mamadou Diallo",
-    poste: "Préparateur Physique",
-    experience: "7 ans",
-    licence: "BB-2024-0041",
-    biographie:
-      "Optimisation de la préparation physique et prévention des blessures.",
-    photo: null,
-  },
-  {
-    nom: "Alice Tossou",
-    poste: "Kinésithérapeute",
-    experience: "6 ans",
-    licence: "BB-2024-0056",
-    biographie: "Spécialiste en médecine du sport.",
-    photo: null,
-  },
-  {
-    nom: "Didier Sognon",
-    poste: "Manager Sportif",
-    experience: "8 ans",
-    licence: "BB-2024-0034",
-    biographie: "Expert en gestion sportive.",
-    photo: null,
-  },
-  {
-    nom: "Koffi Aïssatou",
-    poste: "Secrétaire Général",
-    experience: "5 ans",
-    licence: "BB-2024-0068",
-    biographie: "Coordination administrative et suivi des dossiers du club.",
-    photo: null,
-  },
-];
+  const token   = localStorage.getItem("access_token");
+  const user    = token ? JSON.parse(localStorage.getItem("user") || "null") : null;
+  const isCoach = user?.role === "COACH";
 
-const club = {
-  nom: "Héritier 2A2B",
-  ville: "Cotonou",
-};
+  useEffect(() => {
+    Promise.all([clubsApi.detail(id), clubsApi.staff(id)])
+      .then(([clubData, staffData]) => {
+        setClub(clubData);
+        setStaff(staffData.results ?? staffData);
+      })
+      .catch(console.error)
+      .finally(() => setLoading(false));
+  }, [id]);
 
-export default function OrganisationClub() {
-  // TRI PAR ORDRE HIÉRARCHIQUE
-  const staffTrie = [...staff].sort((a, b) => {
-    const idxA = ordreRoles.indexOf(a.poste);
-    const idxB = ordreRoles.indexOf(b.poste);
+  function photoUrl(membre) {
+    if (!membre.photo) return null;
+    if (membre.photo.startsWith("http")) return membre.photo;
+    return `${BACKEND}${membre.photo}`;
+  }
 
-    const safeA = idxA === -1 ? 999 : idxA;
-    const safeB = idxB === -1 ? 999 : idxB;
+  const sections = [
+    { titre: "Direction Technique", roles: ["Entraineur Principal", "Entraineur Adjoint", "Entraîneur Principal", "Entraîneur Adjoint"] },
+    { titre: "Preparation Physique", roles: ["Preparateur Physique", "Préparateur Physique", "Kinesitherapeute", "Kinésithérapeute"] },
+    { titre: "Administration", roles: ["Manager Sportif", "Secretaire General", "Secrétaire Général"] },
+  ];
 
-    return safeA - safeB;
-  });
+  if (loading) return (
+    <div className="min-h-screen bg-bg-light dark:bg-bg-dark">
+      <NavBarClub />
+      <div className="max-w-5xl mx-auto px-4 py-8 animate-pulse space-y-4">
+        <div className="h-32 rounded-xl bg-gray-200 dark:bg-gray-700" />
+        <div className="space-y-3">
+          {[1,2,3].map(i => <div key={i} className="h-20 rounded-xl bg-gray-200 dark:bg-gray-700" />)}
+        </div>
+      </div>
+    </div>
+  );
 
   return (
     <div className="min-h-screen bg-bg-light dark:bg-bg-dark">
-      <NavBar />
-
+      <NavBarClub />
       <main className="max-w-5xl mx-auto px-4 py-8">
-        <HeaderClub club={club} />
+        {!isCoach && (
+          <div className="mb-6">
+            <Link to="/clubs" className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-border-light dark:border-border-dark hover:border-orange-basket hover:text-orange-basket transition-all text-sm font-medium text-text-secondary-light dark:text-text-secondary-dark">
+              🏟️ Annuaire des clubs
+            </Link>
+          </div>
+        )}
 
-        <OngletsClub baseUrl="/clubs/1" />
+        {club && <HeaderClub clubId={id} club={{ nom: club.nom, ville: club.ville, statutLabel: club.statut, areneNom: club.arena_name, areneLocalisation: club.arena_location, logo: club.logo, primaryColor: club.primary_color, followersCount: club.followers_count }} />}
+        <OngletsClub baseUrl={`/clubs/${id}`} />
 
-        <section
-          aria-labelledby="organisation-interne"
-          className="flex flex-col gap-8"
-        >
-          {/* INTRO */}
-          <div className="flex flex-col gap-2">
-            <p className="text-sm text-gray-500 dark:text-gray-300">
-              Découvrez l’organisation interne : l’équipe technique et
-              administrative qui encadre le club au quotidien.
-            </p>
+        <div className="mt-6 flex flex-col gap-8">
+          <div>
+            <h2 className="text-2xl font-black text-text-primary-light dark:text-text-primary-dark mb-1">Organisation Interne</h2>
+            <p className="text-sm text-text-secondary-light dark:text-text-secondary-dark">{staff.length} membre{staff.length !== 1 ? "s" : ""} dans le staff.</p>
           </div>
 
-          {/* HEADER */}
-          <div className="flex flex-col gap-3">
-            <div>
-              <h2 className="text-3xl font-black text-text-primary-light dark:text-text-primary-dark">
-                Organisation Interne
-              </h2>
-
-              <p className="text-sm text-gray-500 py-2">
-                Staff technique et administratif du club
-              </p>
+          {staff.length === 0 ? (
+            <div className="text-center py-16 text-text-secondary-light dark:text-text-secondary-dark">
+              <p className="text-4xl mb-4">👤</p>
+              <p>Aucun membre du staff renseigne pour le moment.</p>
             </div>
-
-            <span className="text-xs text-gray-400">
-              {staff.length} membres
-            </span>
-          </div>
-
-          {/* SECTIONS */}
-          <div className="flex flex-col gap-8">
-            {sections.map((section, sectionIndex) => {
-              const membresSection = staffTrie.filter((membre) =>
-                section.roles.includes(membre.poste)
-              );
-
-              if (membresSection.length === 0) return null;
-
+          ) : (
+            sections.map(section => {
+              const membres = staff.filter(m => section.roles.includes(m.role));
+              if (membres.length === 0) return null;
               return (
-                <div key={section.titre} className="flex flex-col gap-5">
-                  {/* TITRE SECTION */}
-                  <div className="flex items-center gap-3">
-                    <h3 className="text-lg font-black text-text-primary-light dark:text-text-primary-dark">
-                      {section.titre}
-                    </h3>
-
+                <div key={section.titre}>
+                  <div className="flex items-center gap-3 mb-4">
+                    <h3 className="text-lg font-black text-text-primary-light dark:text-text-primary-dark">{section.titre}</h3>
                     <div className="flex-1 h-px bg-border-light dark:bg-border-dark" />
                   </div>
-
-                  {/* MEMBRES */}
-                  <div className="flex flex-col">
-                    {membresSection.map((membre, index) => (
-                      <div key={membre.nom}>
-                        {/* CARD */}
-                        <div className="bg-white dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-5 flex gap-4 hover:-translate-y-1 transition-all duration-300">
-                          {/* PHOTO */}
-                          <div className="w-16 h-16 rounded-full overflow-hidden shrink-0">
-                            {membre.photo ? (
-                              <img
-                                src={membre.photo}
-                                alt={membre.nom}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <div className="w-full h-full bg-blue-text flex items-center justify-center text-white font-bold text-lg">
-                                {membre.nom.charAt(0)}
-                              </div>
-                            )}
-                          </div>
-
-                          {/* INFOS */}
-                          <div className="flex-1">
-                            <h4 className="font-bold text-text-primary-light dark:text-text-primary-dark">
-                              {membre.nom}
-                            </h4>
-
-                            <p className="text-xs text-orange-basket font-semibold mb-2">
-                              {membre.poste}
-                            </p>
-
-                            <p className="text-xs text-gray-500 dark:text-gray-400 mb-4 leading-relaxed">
-                              {membre.biographie}
-                            </p>
-
-                            <div className="flex flex-wrap gap-3 text-[10px] text-gray-400">
-                              <span>⏱ {membre.experience}</span>
-
-                              <span>🪪 {membre.licence}</span>
+                  <div className="flex flex-col gap-3">
+                    {membres.map(membre => (
+                      <div key={membre.id} className="bg-white dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-5 flex gap-4 hover:-translate-y-0.5 transition-all">
+                        <div className="w-16 h-16 rounded-full overflow-hidden shrink-0">
+                          {photoUrl(membre) ? (
+                            <img src={photoUrl(membre)} alt={membre.nom} className="w-full h-full object-cover" />
+                          ) : (
+                            <div className="w-full h-full bg-blue-text flex items-center justify-center text-white font-bold text-lg">
+                              {membre.nom.charAt(0)}
                             </div>
-                          </div>
+                          )}
                         </div>
-
-                        {/* TRAIT ENTRE MEMBRES */}
-                        {index < membresSection.length - 1 && (
-                          <div className="h-px bg-border-light dark:bg-border-dark my-4" />
-                        )}
+                        <div className="flex-1">
+                          <h4 className="font-bold text-text-primary-light dark:text-text-primary-dark">{membre.nom}</h4>
+                          <p className="text-xs text-orange-basket font-semibold mb-2">{membre.role}</p>
+                          {membre.bio && <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark leading-relaxed">{membre.bio}</p>}
+                          <div className="flex flex-wrap gap-4 mt-2 text-[10px] text-text-secondary-light dark:text-text-secondary-dark">
+                            {membre.experience_years > 0 && <span>⏱ {membre.experience_years} ans d'expérience</span>}
+                            {membre.licence && <span>🪪 Licence : {membre.licence}</span>}
+                          </div>
+                          {membre.contact && (
+                            <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-basket/10 border border-orange-basket/20 text-xs text-orange-basket font-medium">
+                              📞 {membre.contact}
+                            </div>
+                          )}
+                        </div>
                       </div>
                     ))}
                   </div>
-
-                  {/* TRAIT ENTRE SECTIONS */}
-                  {sectionIndex < sections.length - 1 && (
-                    <div className="h-px bg-border-light dark:bg-border-dark pt-2" />
-                  )}
                 </div>
               );
-            })}
-          </div>
-        </section>
+            })
+          )}
+        </div>
       </main>
-
       <Footer />
     </div>
   );

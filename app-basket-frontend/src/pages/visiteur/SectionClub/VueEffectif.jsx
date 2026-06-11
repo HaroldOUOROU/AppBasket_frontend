@@ -1,297 +1,136 @@
-import NavBar from "../../../components/NavBar";
+import { useState, useEffect } from "react";
+import { useParams, Link } from "react-router-dom";
+import NavBarClub from "../../../components/NavBarClub";
 import Footer from "../../../components/Footer";
 import HeaderClub from "../../../components/HeaderClub";
 import OngletsClub from "../../../components/OngletsClub";
+import { clubsApi } from "../../../services/api";
 
-const categories = [
-  {
-    nom: "U14",
-    total: 14,
-    garcons: 8,
-    filles: 6,
-    licencies: 11,
-  },
-  {
-    nom: "U16",
-    total: 18,
-    garcons: 10,
-    filles: 8,
-    licencies: 15,
-  },
-  {
-    nom: "U18",
-    total: 22,
-    garcons: 14,
-    filles: 8,
-    licencies: 20,
-  },
-  {
-    nom: "U20",
-    total: 16,
-    garcons: 9,
-    filles: 7,
-    licencies: 13,
-  },
-  {
-    nom: "Sénior",
-    total: 28,
-    garcons: 15,
-    filles: 13,
-    licencies: 25,
-  },
-];
+export default function VueEffectif() {
+  const { id } = useParams();
+  const [club, setClub]         = useState(null);
+  const [effectif, setEffectif] = useState([]);
+  const [loading, setLoading]   = useState(true);
 
-const club = {
-  nom: "Héritier 2A2B",
-  initiale: "H",
-  statut: "COMPÉTITIF",
-  ville: "Cotonou",
-  ligue: "Ligue Professionnelle A",
-  followers: "1.2k",
-  titres: "15",
-};
+  const token   = localStorage.getItem("access_token");
+  const user    = token ? JSON.parse(localStorage.getItem("user") || "null") : null;
+  const isCoach = user?.role === "COACH";
 
-export default function EffectifClub() {
-  const totalJoueurs = categories.reduce(
-    (sum, cat) => sum + cat.total,
-    0,
-  );
+  useEffect(() => {
+    Promise.all([clubsApi.detail(id), clubsApi.effectif(id)])
+      .then(([clubData, effectifData]) => {
+        setClub(clubData);
+        setEffectif(effectifData.results ?? effectifData);
+      })
+      .catch(console.error)
+      .finally(() => setLoading(false));
+  }, [id]);
 
-  const totalGarcons = categories.reduce(
-    (sum, cat) => sum + cat.garcons,
-    0,
-  );
+  const totalJoueurs   = effectif.reduce((s, c) => s + c.males_total + c.females_total, 0);
+  const totalLicencies = effectif.reduce((s, c) => s + c.males_licensed + c.females_licensed, 0);
+  const totalGarcons   = effectif.reduce((s, c) => s + c.males_total, 0);
+  const totalFilles    = effectif.reduce((s, c) => s + c.females_total, 0);
+  const pctLicencies   = totalJoueurs > 0 ? Math.round((totalLicencies / totalJoueurs) * 100) : 0;
 
-  const totalFilles = categories.reduce(
-    (sum, cat) => sum + cat.filles,
-    0,
-  );
-
-  const totalLicencies = categories.reduce(
-    (sum, cat) => sum + cat.licencies,
-    0,
-  );
-
-  const pourcentageLicencies = Math.round(
-    (totalLicencies / totalJoueurs) * 100,
+  if (loading) return (
+    <div className="min-h-screen bg-bg-light dark:bg-bg-dark">
+      <NavBarClub />
+      <div className="max-w-5xl mx-auto px-4 py-8 animate-pulse space-y-4">
+        <div className="h-32 rounded-xl bg-gray-200 dark:bg-gray-700" />
+        <div className="grid grid-cols-4 gap-4">
+          {[1,2,3,4].map(i => <div key={i} className="h-24 rounded-xl bg-gray-200 dark:bg-gray-700" />)}
+        </div>
+      </div>
+    </div>
   );
 
   return (
     <div className="min-h-screen bg-bg-light dark:bg-bg-dark">
-      <NavBar />
-
+      <NavBarClub />
       <main className="max-w-5xl mx-auto px-4 py-8">
-        <HeaderClub club={club} />
+        {!isCoach && (
+          <div className="mb-6">
+            <Link to="/clubs" className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-border-light dark:border-border-dark hover:border-orange-basket hover:text-orange-basket transition-all text-sm font-medium text-text-secondary-light dark:text-text-secondary-dark">
+              🏟️ Annuaire des clubs
+            </Link>
+          </div>
+        )}
 
-        <OngletsClub baseUrl="/clubs/1" />
+        {club && <HeaderClub clubId={id} club={{ nom: club.nom, ville: club.ville, statutLabel: club.statut, areneNom: club.arena_name, areneLocalisation: club.arena_location, logo: club.logo, primaryColor: club.primary_color, followersCount: club.followers_count }} />}
+        <OngletsClub baseUrl={`/clubs/${id}`} />
 
-        <section
-          aria-labelledby="effectif"
-          className="flex flex-col gap-10"
-        >
-          {/* HEADER */}
-          <div className="flex flex-col gap-4">
-            <div className="flex items-center gap-3">
-              <h2 className="text-3xl font-black text-text-primary-light dark:text-text-primary-dark">
-                Effectif
-              </h2>
+        <div className="mt-6 flex flex-col gap-6">
+          <div>
+            <h2 className="text-2xl font-black text-text-primary-light dark:text-text-primary-dark mb-1">Effectif</h2>
+            <p className="text-sm text-text-secondary-light dark:text-text-secondary-dark">Repartition des joueurs par categorie.</p>
+          </div>
 
-              <div className="flex-1 h-px bg-border-light dark:bg-border-dark" />
+          {effectif.length === 0 ? (
+            <div className="text-center py-16 text-text-secondary-light dark:text-text-secondary-dark">
+              <p className="text-4xl mb-4">👥</p>
+              <p>Aucun effectif renseigne pour le moment.</p>
             </div>
-
-            <p className="text-sm leading-relaxed max-w-3xl text-text-secondary-light dark:text-text-secondary-dark">
-              Le club dispose de plusieurs catégories engagées dans les
-              compétitions locales et nationales avec un encadrement
-              sportif adapté au développement progressif des joueurs.
-            </p>
-          </div>
-
-          {/* STATS */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {[
-              {
-                titre: "Joueurs",
-                valeur: totalJoueurs,
-              },
-              {
-                titre: "Licenciés",
-                valeur: totalLicencies,
-              },
-              {
-                titre: "Garçons",
-                valeur: totalGarcons,
-              },
-              {
-                titre: "Filles",
-                valeur: totalFilles,
-              },
-            ].map((item) => (
-              <div
-                key={item.titre}
-                className="bg-white dark:bg-card-dark border border-border-light dark:border-border-dark rounded-2xl p-5"
-              >
-                <p className="text-xs uppercase tracking-widest text-text-secondary-light dark:text-text-secondary-dark mb-3">
-                  {item.titre}
-                </p>
-
-                <p className="text-3xl font-black text-text-primary-light dark:text-text-primary-dark">
-                  {item.valeur}
-                </p>
+          ) : (
+            <>
+              {/* Stats globales */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                {[
+                  { label: "Joueurs", val: totalJoueurs },
+                  { label: "Licencies", val: totalLicencies },
+                  { label: "Garcons", val: totalGarcons },
+                  { label: "Filles", val: totalFilles },
+                ].map(({ label, val }) => (
+                  <div key={label} className="bg-white dark:bg-card-dark rounded-2xl border border-border-light dark:border-border-dark p-5 text-center">
+                    <p className="text-xs uppercase tracking-widest text-text-secondary-light dark:text-text-secondary-dark mb-2">{label}</p>
+                    <p className="text-3xl font-black text-text-primary-light dark:text-text-primary-dark">{val}</p>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
 
-          {/* LICENCES */}
-          <div className="bg-white dark:bg-card-dark border border-border-light dark:border-border-dark rounded-2xl p-6 flex flex-col gap-5">
-            <div className="flex items-center justify-between">
+              {/* Barre licences */}
+              <div className="bg-white dark:bg-card-dark rounded-2xl border border-border-light dark:border-border-dark p-6">
+                <div className="flex items-center justify-between mb-3">
+                  <div>
+                    <h3 className="text-lg font-black text-text-primary-light dark:text-text-primary-dark">Situation des licences</h3>
+                    <p className="text-sm text-text-secondary-light dark:text-text-secondary-dark">{totalLicencies} licencies sur {totalJoueurs} joueurs</p>
+                  </div>
+                  <span className="text-3xl font-black text-green-500">{pctLicencies}%</span>
+                </div>
+                <div className="w-full h-3 rounded-full overflow-hidden bg-bg-light dark:bg-bg-dark">
+                  <div className="h-full rounded-full bg-gradient-to-r from-green-500 to-emerald-400 transition-all" style={{ width: `${pctLicencies}%` }} />
+                </div>
+              </div>
+
+              {/* Cartes categories */}
               <div>
-                <h3 className="text-lg font-black text-text-primary-light dark:text-text-primary-dark">
-                  Situation des licences
-                </h3>
-
-                <p className="text-sm text-text-secondary-light dark:text-text-secondary-dark">
-                  Une grande partie des joueurs du club dispose d’une
-                  licence sportive active.
-                </p>
+                <h3 className="text-xl font-black text-text-primary-light dark:text-text-primary-dark mb-4">Categories du club</h3>
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+                  {effectif.map(cat => (
+                    <div key={cat.id} className="bg-white dark:bg-card-dark rounded-2xl border border-border-light dark:border-border-dark p-5 flex flex-col gap-4 hover:-translate-y-1 transition-all">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-black text-orange-basket">{cat.category}</span>
+                        <span className="text-2xl font-black text-text-primary-light dark:text-text-primary-dark">{cat.males_total + cat.females_total}</span>
+                      </div>
+                      <div className="flex flex-col gap-2 text-xs">
+                        {[
+                          { label: "Garcons", val: cat.males_total },
+                          { label: "Filles", val: cat.females_total },
+                          { label: "Licencies", val: cat.males_licensed + cat.females_licensed, color: "text-green-500" },
+                        ].map(({ label, val, color }) => (
+                          <div key={label} className="flex items-center justify-between">
+                            <span className="text-text-secondary-light dark:text-text-secondary-dark">{label}</span>
+                            <span className={`font-bold ${color || "text-text-primary-light dark:text-text-primary-dark"}`}>{val}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
-
-              <span className="text-3xl font-black text-green-500">
-                {pourcentageLicencies}%
-              </span>
-            </div>
-
-            <div className="w-full h-3 rounded-full overflow-hidden bg-bg-light dark:bg-bg-dark">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-green-500 to-emerald-400"
-                style={{
-                  width: `${pourcentageLicencies}%`,
-                }}
-              />
-            </div>
-          </div>
-
-          {/* CATÉGORIES */}
-          <div className="flex flex-col gap-5">
-            <div className="flex items-center gap-3">
-              <h3 className="text-xl font-black text-text-primary-light dark:text-text-primary-dark">
-                Catégories du club
-              </h3>
-
-              <div className="flex-1 h-px bg-border-light dark:bg-border-dark" />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
-              {categories.map((cat) => (
-                <div
-                  key={cat.nom}
-                  className="bg-white dark:bg-card-dark border border-border-light dark:border-border-dark rounded-2xl p-5 flex flex-col gap-5 hover:-translate-y-1 transition-all"
-                >
-                  {/* HEADER */}
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-black text-orange-basket">
-                      {cat.nom}
-                    </span>
-
-                    <span className="text-2xl font-black text-text-primary-light dark:text-text-primary-dark">
-                      {cat.total}
-                    </span>
-                  </div>
-
-                  {/* INFOS */}
-                  <div className="flex flex-col gap-3 text-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="text-text-secondary-light dark:text-text-secondary-dark">
-                        Garçons
-                      </span>
-
-                      <span className="font-bold text-text-primary-light dark:text-text-primary-dark">
-                        {cat.garcons}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between">
-                      <span className="text-text-secondary-light dark:text-text-secondary-dark">
-                        Filles
-                      </span>
-
-                      <span className="font-bold text-text-primary-light dark:text-text-primary-dark">
-                        {cat.filles}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between">
-                      <span className="text-text-secondary-light dark:text-text-secondary-dark">
-                        Licenciés
-                      </span>
-
-                      <span className="font-bold text-green-500">
-                        {cat.licencies}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* FORMATION */}
-          <div className="bg-white dark:bg-card-dark border border-border-light dark:border-border-dark rounded-2xl p-6 flex flex-col gap-5">
-            <div className="flex items-center gap-3">
-              <h3 className="text-xl font-black text-text-primary-light dark:text-text-primary-dark">
-                Formation & Développement
-              </h3>
-
-              <div className="flex-1 h-px bg-border-light dark:bg-border-dark" />
-            </div>
-
-            <div className="flex flex-col gap-4 text-sm leading-relaxed text-text-secondary-light dark:text-text-secondary-dark">
-              <p>
-                Le club met un accent particulier sur la formation
-                technique, physique et tactique des jeunes joueurs afin
-                d’assurer une progression durable vers les catégories
-                supérieures.
-              </p>
-
-              <p>
-                Chaque catégorie bénéficie d’un suivi adapté permettant
-                aux joueurs d’évoluer dans un environnement structuré,
-                compétitif et favorable à leur développement sportif.
-              </p>
-            </div>
-          </div>
-
-          {/* IDENTITÉ SPORTIVE */}
-          <div className="bg-gradient-to-r from-blue-text to-orange-basket rounded-2xl p-6 text-white flex flex-col gap-5">
-            <div>
-              <h3 className="text-2xl font-black mb-2">
-                Identité Sportive
-              </h3>
-
-              <p className="text-sm text-white/90 leading-relaxed max-w-3xl">
-                Le club privilégie la formation progressive des jeunes
-                talents, la discipline collective et l’intégration des
-                joueurs dans les compétitions régionales et nationales.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {[
-                "Formation des jeunes talents",
-                "Encadrement structuré",
-                "Participation aux compétitions",
-              ].map((item) => (
-                <div
-                  key={item}
-                  className="bg-white/10 border border-white/10 rounded-xl p-4 backdrop-blur-sm"
-                >
-                  <p className="text-sm font-medium">{item}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
+            </>
+          )}
+        </div>
       </main>
-
       <Footer />
     </div>
   );

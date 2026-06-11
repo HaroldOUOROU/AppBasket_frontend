@@ -1,295 +1,265 @@
-import React, { useState } from "react";
+import { useState, useEffect } from "react";
+import { clubsApi, authApi } from "../../services/api";
 
-const categories = ["U14", "U16", "U18", "U20", "Senior"];
+const CATEGORIES = ["U14", "U16", "U18", "U20", "Senior"];
+const VIDE = { males_total: 0, males_licensed: 0, females_total: 0, females_licensed: 0 };
 
 export default function Effectif() {
+  const [clubId, setClubId]     = useState(null);
+  const [data, setData]         = useState({});
   const [editMode, setEditMode] = useState(false);
-  const [totalClub, setTotalClub] = useState(50);
-  const [catData, setCatData] = useState({
-    U14: { mTotal: 8, mLicensed: 6, fTotal: 6, fLicensed: 5 },
-    U16: { mTotal: 10, mLicensed: 8, fTotal: 8, fLicensed: 7 },
-    U18: { mTotal: 12, mLicensed: 10, fTotal: 10, fLicensed: 9 },
-    U20: { mTotal: 9, mLicensed: 7, fTotal: 7, fLicensed: 6 },
-    Senior: { mTotal: 15, mLicensed: 12, fTotal: 13, fLicensed: 11 },
-  });
-  const [selectedCat, setSelectedCat] = useState(null);
+  const [editData, setEditData] = useState({});
+  const [loading, setLoading]   = useState(true);
+  const [saving, setSaving]     = useState(false);
+  const [message, setMessage]   = useState(null);
 
-  const mTotal = categories.reduce((sum, cat) => sum + catData[cat].mTotal, 0);
-  const fTotal = categories.reduce((sum, cat) => sum + catData[cat].fTotal, 0);
-  const totalLicensed = categories.reduce(
-    (sum, cat) => sum + catData[cat].mLicensed + catData[cat].fLicensed,
-    0,
-  );
+  useEffect(() => {
+    async function load() {
+      let id = JSON.parse(localStorage.getItem("coach") || "{}").club;
+      if (!id) {
+        try { const me = await authApi.me(); id = me.coach?.club; } catch {}
+      }
+      if (!id) { setLoading(false); return; }
+      setClubId(id);
+      try {
+        const rows = await clubsApi.effectif(id);
+        const list = rows.results ?? rows;
+        const bycat = {};
+        list.forEach(r => { bycat[r.category] = r; });
+        setData(bycat);
+      } catch (e) { console.error(e); }
+      finally { setLoading(false); }
+    }
+    load();
+  }, []);
 
-  const updateCat = (cat, field, value) => {
-    setCatData((prev) => ({
-      ...prev,
-      [cat]: { ...prev[cat], [field]: parseInt(value) || 0 },
-    }));
-  };
-
-  const handleValider = () => {
-    setEditMode(false);
-  };
-
-  const handleEdit = () => {
+  function startEdit() {
+    const copy = {};
+    CATEGORIES.forEach(cat => { copy[cat] = { ...(data[cat] || VIDE) }; });
+    setEditData(copy);
     setEditMode(true);
-    setSelectedCat(null);
-  };
+    setMessage(null);
+  }
 
-  const catTotal = selectedCat
-    ? catData[selectedCat].mTotal + catData[selectedCat].fTotal
-    : 0;
-  const mLicensedPercent = catData[selectedCat]
-    ? Math.round(
-        (catData[selectedCat].mLicensed / catData[selectedCat].mTotal) * 100,
-      ) || 0
-    : 0;
-  const fLicensedPercent = catData[selectedCat]
-    ? Math.round(
-        (catData[selectedCat].fLicensed / catData[selectedCat].fTotal) * 100,
-      ) || 0
-    : 0;
+  function updateField(cat, field, val) {
+    setEditData(prev => ({ ...prev, [cat]: { ...prev[cat], [field]: parseInt(val) || 0 } }));
+  }
+
+  async function handleSave() {
+    if (!clubId) return;
+    setSaving(true);
+    setMessage(null);
+    try {
+      await clubsApi.updateEffectif(clubId, {
+        categories: CATEGORIES.map(cat => ({ category: cat, ...editData[cat] })),
+      });
+      const rows = await clubsApi.effectif(clubId);
+      const list = rows.results ?? rows;
+      const bycat = {};
+      list.forEach(r => { bycat[r.category] = r; });
+      setData(bycat);
+      setEditMode(false);
+      setMessage({ type: "ok", texte: "Effectif mis à jour avec succès." });
+    } catch (e) {
+      setMessage({ type: "err", texte: e.message || "Erreur lors de la sauvegarde." });
+    } finally { setSaving(false); }
+  }
+
+  // Totaux globaux
+  const total    = CATEGORIES.reduce((s, c) => s + (data[c]?.males_total || 0) + (data[c]?.females_total || 0), 0);
+  const garcons  = CATEGORIES.reduce((s, c) => s + (data[c]?.males_total || 0), 0);
+  const filles   = CATEGORIES.reduce((s, c) => s + (data[c]?.females_total || 0), 0);
+  const licencies = CATEGORIES.reduce((s, c) => s + (data[c]?.males_licensed || 0) + (data[c]?.females_licensed || 0), 0);
+
+  if (loading) return <Skeleton />;
+
+  if (!clubId) return (
+    <div className="p-6">
+      <div className="p-4 rounded-xl border border-yellow-300 bg-yellow-50 dark:bg-yellow-900/20 text-yellow-700 dark:text-yellow-400 text-sm">
+        ⚠️ Aucun club associé. Contactez l'administrateur.
+      </div>
+    </div>
+  );
 
   return (
     <div className="flex-1 flex flex-col min-w-0">
-      {/* Header */}
-      <div className="px-6 py-4 border-b border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark">
-        <h1 className="text-2xl font-black text-text-primary-light dark:text-text-primary-dark">
-          Effectif
-        </h1>
-        <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark">
-          Total du club par sexe et catégorie avec licences
-        </p>
+
+      {/* En-tête */}
+      <div className="px-4 sm:px-6 py-4 border-b border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h1 className="text-2xl font-black text-text-primary-light dark:text-text-primary-dark">Effectif</h1>
+          <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark mt-0.5">
+            Répartition des joueurs par catégorie
+          </p>
+        </div>
+        {!editMode && (
+          <button onClick={startEdit}
+            className="px-4 py-2 rounded-xl border border-border-light dark:border-border-dark text-sm font-semibold text-text-primary-light dark:text-text-primary-dark hover:border-orange-basket hover:text-orange-basket transition-all">
+            ✏️ Modifier
+          </button>
+        )}
       </div>
 
-      {/* Content */}
-      <main className="flex-1 p-6 overflow-y-auto">
+      <main className="flex-1 p-4 sm:p-6 overflow-y-auto flex flex-col gap-6">
+
+        {/* Message */}
+        {message && (
+          <div className={`px-4 py-3 rounded-xl text-sm font-medium ${
+            message.type === "ok"
+              ? "bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-800"
+              : "bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800"
+          }`}>
+            {message.texte}
+          </div>
+        )}
+
         {!editMode ? (
           <>
-            {/* Stats Overview */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-              <div className="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark">
-                <h3 className="text-lg font-semibold text-text-primary-light dark:text-text-primary-dark mb-2">
-                  Total Club
-                </h3>
-                <p className="text-3xl font-black text-blue-text">
-                  {totalClub}
-                </p>
-              </div>
-              <div className="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark">
-                <h3 className="text-lg font-semibold text-text-primary-light dark:text-text-primary-dark mb-2">
-                  Garçons
-                </h3>
-                <p className="text-3xl font-bold text-blue-600">{mTotal}</p>
-              </div>
-              <div className="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark">
-                <h3 className="text-lg font-semibold text-text-primary-light dark:text-text-primary-dark mb-2">
-                  Filles
-                </h3>
-                <p className="text-3xl font-bold text-pink-600">{fTotal}</p>
-              </div>
-            </div>
-
-            {/* Category Cards */}
-            <div className="mb-8">
-              <h3 className="text-lg font-bold text-text-primary-light dark:text-text-primary-dark mb-6">
-                Par catégorie
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4">
-                {categories.map((cat) => {
-                  const total = catData[cat].mTotal + catData[cat].fTotal;
-                  const licensed =
-                    catData[cat].mLicensed + catData[cat].fLicensed;
-                  return (
-                    <button
-                      key={cat}
-                      onClick={() => setSelectedCat(cat)}
-                      className="bg-gradient-to-r from-blue-text/90 to-orange-basket/90 text-white p-6 rounded-xl font-semibold hover:shadow-xl transition-all shadow-lg"
-                    >
-                      <div className="text-xl mb-2">{cat}</div>
-                      <div className="text-2xl font-black">{total}</div>
-                      <div className="text-xs opacity-90 mt-1">
-                        {licensed} licenciés
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Selected Category */}
-            {selectedCat && (
-              <div>
-                <div className="flex items-center gap-4 mb-6">
-                  <button
-                    onClick={() => setSelectedCat(null)}
-                    className="bg-gradient-to-r from-gray-500 to-gray-600 text-white py-2 px-4 rounded-xl font-semibold hover:shadow-lg transition-all shadow-md flex-shrink-0"
-                  >
-                    ← Retour
-                  </button>
-                  <h3 className="text-2xl font-bold text-text-primary-light dark:text-text-primary-dark">
-                    {selectedCat} ({catTotal} joueurs)
-                  </h3>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="bg-gradient-to-b from-blue-500/10 p-6 rounded-xl border">
-                    <h4 className="font-bold text-xl text-blue-text mb-4">
-                      Garçons
-                    </h4>
-                    <p>
-                      Total:{" "}
-                      <span className="font-black">
-                        {catData[selectedCat].mTotal}
-                      </span>
-                    </p>
-                    <p>
-                      Licenciés:{" "}
-                      <span className="font-black text-green-600">
-                        {catData[selectedCat].mLicensed}
-                      </span>{" "}
-                      ({mLicensedPercent}%)
-                    </p>
-                    <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-3 mt-2">
-                      <div
-                        className="bg-green-500 h-3 rounded-full"
-                        style={{ width: `${mLicensedPercent}%` }}
-                      />
-                    </div>
-                  </div>
-                  <div className="bg-gradient-to-b from-pink-500/10 p-6 rounded-xl border">
-                    <h4 className="font-bold text-xl text-pink-600 mb-4">
-                      Filles
-                    </h4>
-                    <p>
-                      Total:{" "}
-                      <span className="font-black">
-                        {catData[selectedCat].fTotal}
-                      </span>
-                    </p>
-                    <p>
-                      Licenciés:{" "}
-                      <span className="font-black text-green-600">
-                        {catData[selectedCat].fLicensed}
-                      </span>{" "}
-                      ({fLicensedPercent}%)
-                    </p>
-                    <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-3 mt-2">
-                      <div
-                        className="bg-green-500 h-3 rounded-full"
-                        style={{ width: `${fLicensedPercent}%` }}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            <div className="flex justify-center mt-12">
-              <button
-                onClick={handleEdit}
-                className="bg-gradient-to-r from-blue-text to-orange-basket text-white py-3 px-8 rounded-xl font-semibold hover:shadow-lg transition-all shadow-md"
-              >
-                Éditer Effectif
-              </button>
-            </div>
-          </>
-        ) : (
-          <div>
-            <h3 className="text-2xl font-bold text-text-primary-light dark:text-text-primary-dark mb-6">
-              Édition Effectif
-            </h3>
-
-            <div className="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark mb-6">
-              <label className="block text-sm font-bold text-text-primary-light dark:text-text-primary-dark mb-3">
-                Total Club
-              </label>
-              <input
-                type="number"
-                value={totalClub}
-                onChange={(e) => setTotalClub(parseInt(e.target.value) || 0)}
-                className="w-full p-4 border border-border-light dark:border-border-dark rounded-xl bg-white dark:bg-card-dark text-text-primary-light dark:text-text-primary-dark focus:border-blue-text focus:ring-2 focus:ring-blue-text/20 text-lg font-mono"
-              />
-            </div>
-
-            <div className="space-y-6 mb-12">
-              {categories.map((cat) => (
-                <div
-                  key={cat}
-                  className="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark"
-                >
-                  <h4 className="font-bold text-lg text-text-primary-light dark:text-text-primary-dark mb-4">
-                    {cat}
-                  </h4>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-bold text-text-primary-light dark:text-text-primary-dark mb-2">
-                        M Total
-                      </label>
-                      <input
-                        type="number"
-                        value={catData[cat].mTotal}
-                        onChange={(e) =>
-                          updateCat(cat, "mTotal", e.target.value)
-                        }
-                        className="w-full p-3 border border-border-light dark:border-border-dark rounded-lg text-text-primary-light dark:text-text-primary-dark bg-white dark:bg-card-dark focus:border-blue-text font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-text-primary-light dark:text-text-primary-dark mb-2">
-                        M Lic.
-                      </label>
-                      <input
-                        type="number"
-                        value={catData[cat].mLicensed}
-                        onChange={(e) =>
-                          updateCat(cat, "mLicensed", e.target.value)
-                        }
-                        className="w-full p-3 border border-border-light dark:border-border-dark rounded-lg text-text-primary-light dark:text-text-primary-dark bg-white dark:bg-card-dark focus:border-blue-text font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-text-primary-light dark:text-text-primary-dark mb-2">
-                        F Total
-                      </label>
-                      <input
-                        type="number"
-                        value={catData[cat].fTotal}
-                        onChange={(e) =>
-                          updateCat(cat, "fTotal", e.target.value)
-                        }
-                        className="w-full p-3 border border-border-light dark:border-border-dark rounded-lg text-text-primary-light dark:text-text-primary-dark bg-white dark:bg-card-dark focus:border-blue-text font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-text-primary-light dark:text-text-primary-dark mb-2">
-                        F Lic.
-                      </label>
-                      <input
-                        type="number"
-                        value={catData[cat].fLicensed}
-                        onChange={(e) =>
-                          updateCat(cat, "fLicensed", e.target.value)
-                        }
-                        className="w-full p-3 border border-border-light dark:border-border-dark rounded-lg text-text-primary-light dark:text-text-primary-dark bg-white dark:bg-card-dark focus:border-blue-text font-mono"
-                      />
-                    </div>
-                  </div>
+            {/* 4 chiffres clés */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {[
+                { label: "Joueurs au total", val: total,    sub: "toutes catégories" },
+                { label: "Garçons",          val: garcons,  sub: `${total ? Math.round(garcons/total*100) : 0}% de l'effectif` },
+                { label: "Filles",           val: filles,   sub: `${total ? Math.round(filles/total*100) : 0}% de l'effectif` },
+                { label: "Licenciés",        val: licencies, sub: `${total ? Math.round(licencies/total*100) : 0}% de l'effectif` },
+              ].map(({ label, val, sub }) => (
+                <div key={label} className="bg-card-light dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-4">
+                  <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark mb-1">{label}</p>
+                  <p className="text-3xl font-black text-text-primary-light dark:text-text-primary-dark">{val}</p>
+                  <p className="text-[11px] text-text-secondary-light dark:text-text-secondary-dark mt-1">{sub}</p>
                 </div>
               ))}
             </div>
 
-            <div className="flex gap-4 justify-center">
-              <button
-                onClick={handleValider}
-                className="bg-gradient-to-r from-green-600 to-emerald-600 text-white py-4 px-8 rounded-xl font-bold text-lg hover:shadow-2xl transition-all shadow-xl"
-              >
-                Valider
+            {/* Tableau par catégorie */}
+            <div className="bg-card-light dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark overflow-hidden">
+              <div className="px-5 py-4 border-b border-border-light dark:border-border-dark">
+                <h2 className="text-sm font-bold text-text-primary-light dark:text-text-primary-dark">
+                  Détail par catégorie
+                </h2>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-border-light dark:border-border-dark">
+                      <th className="text-left px-5 py-3 text-xs font-semibold text-text-secondary-light dark:text-text-secondary-dark">Catégorie</th>
+                      <th className="text-center px-4 py-3 text-xs font-semibold text-text-secondary-light dark:text-text-secondary-dark">Garçons</th>
+                      <th className="text-center px-4 py-3 text-xs font-semibold text-text-secondary-light dark:text-text-secondary-dark">Filles</th>
+                      <th className="text-center px-4 py-3 text-xs font-semibold text-text-secondary-light dark:text-text-secondary-dark">Total</th>
+                      <th className="text-center px-4 py-3 text-xs font-semibold text-text-secondary-light dark:text-text-secondary-dark">Licenciés</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {CATEGORIES.map((cat, i) => {
+                      const r = data[cat] || VIDE;
+                      const t = r.males_total + r.females_total;
+                      const l = r.males_licensed + r.females_licensed;
+                      return (
+                        <tr key={cat}
+                          className={`border-b border-border-light dark:border-border-dark last:border-0 ${i % 2 === 0 ? "" : "bg-bg-light dark:bg-bg-dark"}`}>
+                          <td className="px-5 py-3.5">
+                            <span className="font-bold text-text-primary-light dark:text-text-primary-dark">{cat}</span>
+                          </td>
+                          <td className="text-center px-4 py-3.5 text-text-primary-light dark:text-text-primary-dark">
+                            {r.males_total}
+                            {r.males_licensed > 0 && (
+                              <span className="text-[10px] text-text-secondary-light dark:text-text-secondary-dark ml-1">
+                                ({r.males_licensed} lic.)
+                              </span>
+                            )}
+                          </td>
+                          <td className="text-center px-4 py-3.5 text-text-primary-light dark:text-text-primary-dark">
+                            {r.females_total}
+                            {r.females_licensed > 0 && (
+                              <span className="text-[10px] text-text-secondary-light dark:text-text-secondary-dark ml-1">
+                                ({r.females_licensed} lic.)
+                              </span>
+                            )}
+                          </td>
+                          <td className="text-center px-4 py-3.5 font-bold text-text-primary-light dark:text-text-primary-dark">
+                            {t}
+                          </td>
+                          <td className="text-center px-4 py-3.5">
+                            <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${l > 0 ? "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400" : "text-text-secondary-light dark:text-text-secondary-dark"}`}>
+                              {l > 0 ? l : "—"}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </>
+        ) : (
+          /* ── Mode édition ── */
+          <div className="flex flex-col gap-5">
+            <p className="text-sm text-text-secondary-light dark:text-text-secondary-dark">
+              Renseignez le nombre de joueurs pour chaque catégorie.
+            </p>
+
+            <div className="bg-card-light dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-border-light dark:border-border-dark bg-bg-light dark:bg-bg-dark">
+                      <th className="text-left px-5 py-3 text-xs font-semibold text-text-secondary-light dark:text-text-secondary-dark">Catégorie</th>
+                      <th className="text-center px-4 py-3 text-xs font-semibold text-text-secondary-light dark:text-text-secondary-dark">Garçons</th>
+                      <th className="text-center px-4 py-3 text-xs font-semibold text-text-secondary-light dark:text-text-secondary-dark">G. licenciés</th>
+                      <th className="text-center px-4 py-3 text-xs font-semibold text-text-secondary-light dark:text-text-secondary-dark">Filles</th>
+                      <th className="text-center px-4 py-3 text-xs font-semibold text-text-secondary-light dark:text-text-secondary-dark">F. licenciées</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {CATEGORIES.map((cat, i) => (
+                      <tr key={cat}
+                        className={`border-b border-border-light dark:border-border-dark last:border-0 ${i % 2 === 0 ? "" : "bg-bg-light dark:bg-bg-dark"}`}>
+                        <td className="px-5 py-3 font-bold text-text-primary-light dark:text-text-primary-dark">
+                          {cat}
+                        </td>
+                        {["males_total", "males_licensed", "females_total", "females_licensed"].map(field => (
+                          <td key={field} className="px-3 py-2 text-center">
+                            <input
+                              type="number" min={0}
+                              value={editData[cat]?.[field] ?? 0}
+                              onChange={e => updateField(cat, field, e.target.value)}
+                              className="w-16 text-center px-2 py-1.5 rounded-lg border border-border-light dark:border-border-dark bg-bg-light dark:bg-bg-dark text-sm text-text-primary-light dark:text-text-primary-dark outline-none focus:border-orange-basket transition-colors"
+                            />
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <button onClick={() => setEditMode(false)}
+                className="px-4 py-2 rounded-xl border border-border-light dark:border-border-dark text-sm text-text-secondary-light dark:text-text-secondary-dark hover:border-red-400 hover:text-red-400 transition-all">
+                Annuler
+              </button>
+              <button onClick={handleSave} disabled={saving}
+                className="px-5 py-2 rounded-xl bg-orange-basket text-white text-sm font-bold hover:opacity-90 transition-all disabled:opacity-50">
+                {saving ? "Enregistrement..." : "Enregistrer"}
               </button>
             </div>
           </div>
         )}
       </main>
+    </div>
+  );
+}
+
+function Skeleton() {
+  return (
+    <div className="p-6 space-y-5 animate-pulse">
+      <div className="h-8 w-40 bg-gray-200 dark:bg-gray-700 rounded" />
+      <div className="grid grid-cols-4 gap-3">
+        {[0,1,2,3].map(i => <div key={i} className="h-24 bg-gray-200 dark:bg-gray-700 rounded-xl" />)}
+      </div>
+      <div className="h-64 bg-gray-200 dark:bg-gray-700 rounded-xl" />
     </div>
   );
 }

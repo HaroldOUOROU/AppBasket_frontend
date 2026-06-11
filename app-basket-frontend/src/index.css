@@ -42,3 +42,68 @@ body {
 body {
   @apply min-h-screen bg-bg-light dark:bg-bg-dark antialiased;
 }
+
+/* ── Fix autofill Chrome en dark mode ──────────────────────────── */
+/* Chrome remplace le fond des inputs autofillés avec du blanc.    */
+/* On force la transparence via box-shadow inset.                  */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+  /* Fond transparent quelle que soit la teinte du thème */
+  -webkit-box-shadow: 0 0 0 1000px var(--color-card-light) inset !important;
+  -webkit-text-fill-color: var(--color-text-primary-light) !important;
+  transition: background-color 9999s ease-in-out 0s;
+}
+
+.dark input:-webkit-autofill,
+.dark input:-webkit-autofill:hover,
+.dark input:-webkit-autofill:focus,
+.dark textarea:-webkit-autofill,
+.dark select:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px var(--color-card-dark) inset !important;
+  -webkit-text-fill-color: var(--color-text-primary-dark) !important;
+}
+
+/* Sur fond très sombre (pages login à fond image) */
+.autofill-dark input:-webkit-autofill,
+.autofill-dark input:-webkit-autofill:hover,
+.autofill-dark input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #111827 inset !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+/* ── Inputs visibles en mode clair ─────────────────────────────── */
+/* Les inputs bg-transparent sur fond blanc sont invisibles.        */
+/* On force un fond légèrement grisé + bordure visible partout.     */
+input:not([type="color"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+textarea,
+select {
+  background-color: #f8fafc;
+  color: #1e3a5f;
+  border-color: #d1d5db;
+}
+
+input:not([type="color"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+textarea:focus,
+select:focus {
+  background-color: #ffffff;
+  border-color: #f28c28;
+  outline: none;
+}
+
+.dark input:not([type="color"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.dark textarea,
+.dark select {
+  background-color: #0f172a;
+  color: #e5e7eb;
+  border-color: #1e293b;
+}
+
+.dark input:not([type="color"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+.dark textarea:focus,
+.dark select:focus {
+  background-color: #1e293b;
+  border-color: #f28c28;
+}

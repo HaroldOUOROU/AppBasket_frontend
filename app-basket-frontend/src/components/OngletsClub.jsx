@@ -13,7 +13,7 @@ export default function OngletsClub({ baseUrl }) {
   const { pathname } = useLocation();
 
   return (
-    <div className="flex items-center gap-1 border-b border-border-light dark:border-border-dark bg-white dark:bg-card-dark mb-6">
+    <div className="flex items-center gap-1 border-b border-border-light dark:border-border-dark bg-white dark:bg-card-dark mb-6 overflow-x-auto scrollbar-none">
       {onglets.map(({ label, to }) => {
         const fullPath = baseUrl + to;
         const isActive = to === ""
@@ -24,7 +24,7 @@ export default function OngletsClub({ baseUrl }) {
           <NavLink
             key={label}
             to={fullPath}
-            className={`relative px-4 py-3 text-sm font-medium transition-colors duration-200
+            className={`relative px-4 py-3 text-sm font-medium transition-colors duration-200 whitespace-nowrap
               after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5
               after:rounded-full after:transition-all after:duration-300
               ${isActive

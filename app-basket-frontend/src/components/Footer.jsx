@@ -25,19 +25,25 @@ export default function Footer() {
   return (
     <footer className="bg-white dark:bg-card-dark border-t border-border-light dark:border-border-dark mt-12">
       {/* Contenu principal */}
-      <div className="max-w-6xl mx-auto px-6 py-12 grid grid-cols-1 md:grid-cols-4 gap-8">
+      <div className="max-w-6xl mx-auto px-6 py-12 grid grid-cols-1 md:grid-cols-4 gap-8 items-start">
         {/* Colonne 1 — Logo + description */}
-        <div className="flex flex-col gap-4">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-blue-text flex items-center justify-center"></div>
-            <Link to="/" className="text-2xl font-bold text-orange-basket">
-              Basket
-              <span className="text-blue-text dark:text-white">Scoop</span>
-            </Link>
-          </div>
-          <p className="text-sm text-text-secondary-light dark:text-text-secondary-dark leading-relaxed">
+        <div className="flex flex-col gap-1 items-start">
+          <Link to="/">
+            <img
+              src="/images/logo/logo-basketscoop.png"
+              alt="Logo clair"
+              className="block dark:hidden w-48 h-auto object-contain"
+            />
+            <img
+              src="/images/logo/logo-basketscoop-fond-sombre.png"
+              alt="Logo sombre"
+              className="hidden dark:block w-48 h-auto object-contain"
+            />
+          </Link>
+          <p className="-mt-8 text-sm text-text-secondary-light dark:text-text-secondary-dark leading-relaxed">
             La plateforme pour découvrir, suivre et soutenir le basketball au
-            Bénin. Développons ensemble le sport national.
+            Bénin.
+            <br /> Développons ensemble le sport national.
           </p>
         </div>
 
@@ -95,7 +101,7 @@ export default function Footer() {
       </div>
 
       <div className="border-t border-border-light dark:border-border-dark">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
           <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark">
             &copy; 2026 BasketScoop. Tous droits réservés.
           </p>

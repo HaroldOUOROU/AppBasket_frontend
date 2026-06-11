@@ -1,327 +1,269 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { clubsApi, authApi } from "../../services/api";
+
+const BACKEND = import.meta.env.VITE_API_URL?.replace("/api", "") || "http://localhost:8000";
+
+const POSITIONS = ["Meneur", "Arrière", "Ailier", "Ailier Fort", "Pivot"];
+const FORM_VIDE = { nom: "", age: "", position: "", current_club: "", bio: "", height_cm: "", weight_kg: "", wingspan_cm: "", video_highlights_url: "" };
 
 export default function JoueurPhare() {
-  const [formData, setFormData] = useState({
-    nom: "",
-    age: "",
-    club: "",
-    biographie: "",
-    taille: "",
-    poids: "",
-    envergure: "",
-  });
-
-  const [accomplissement, setAccomplissement] = useState("");
-  const [accomplissements, setAccomplissements] = useState([
-    "Finaliste Coupe du Bénin U16",
-    "Meilleur marqueur Camp NBA Academy",
-  ]);
-
-  const ajouterAccomplissement = () => {
-    if (accomplissement.trim()) {
-      setAccomplissements([...accomplissements, accomplissement.trim()]);
-      setAccomplissement("");
-    }
-  };
-
-  const supprimerAccomplissement = (index) => {
-    setAccomplissements(accomplissements.filter((_, i) => i !== index));
-  };
+  const [clubId, setClubId] = useState(null);
+  const [joueurs, setJoueurs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState(null);
+  const [mode, setMode] = useState(null);
+  const [form, setForm] = useState(FORM_VIDE);
   const [photo, setPhoto] = useState(null);
-  const [video, setVideo] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState(null);
+  const [editId, setEditId] = useState(null);
+
+  useEffect(() => {
+    async function load() {
+      let id = JSON.parse(localStorage.getItem("coach") || "{}").club;
+      if (!id) { try { const me = await authApi.me(); id = me.coach?.club; } catch {} }
+      if (!id) { setLoading(false); return; }
+      setClubId(id);
+      await charger(id);
+      setLoading(false);
+    }
+    load();
+  }, []);
+
+  async function charger(id) {
+    const data = await clubsApi.joueursPhares(id || clubId);
+    setJoueurs(data.results ?? data);
+  }
+
+  function ouvrirNouveauForm() {
+    setForm(FORM_VIDE); setPhoto(null); setPhotoPreview(null); setEditId(null); setMode("new"); setMessage(null);
+  }
+
+  function ouvrirEdition(j) {
+    setForm({ nom: j.nom||"", age: j.age||"", position: j.position||"", current_club: j.current_club||"", bio: j.bio||"", height_cm: j.height_cm||"", weight_kg: j.weight_kg||"", wingspan_cm: j.wingspan_cm||"", video_highlights_url: j.video_highlights_url||"" });
+    setPhoto(null); setPhotoPreview(j.photo||null); setEditId(j.id); setMode("edit"); setMessage(null);
+  }
+
+  function handlePhotoChange(e) {
+    const file = e.target.files[0]; if (!file) return;
+    setPhoto(file); setPhotoPreview(URL.createObjectURL(file));
+  }
+
+  async function handleSave() {
+    if (!form.nom || !form.age) { setMessage({ type:"error", texte:"Nom et âge sont obligatoires." }); return; }
+    setSaving(true); setMessage(null);
+    try {
+      const fd = new FormData();
+      Object.entries(form).forEach(([k,v]) => { if (v !== "") fd.append(k, v); });
+      if (photo) fd.append("photo", photo);
+      if (mode === "new") { await clubsApi.addJoueurPhare(clubId, fd); }
+      else { await clubsApi.updateJoueurPhare(editId, fd); }
+      await charger();
+      setMode(null);
+      setMessage({ type:"success", texte: mode==="new" ? "Joueur ajouté !" : "Joueur mis à jour !" });
+    } catch (e) {
+      setMessage({ type:"error", texte: e.data ? Object.values(e.data).flat()[0] : e.message });
+    } finally { setSaving(false); }
+  }
+
+  async function handleDelete(id) {
+    if (!confirm("Supprimer ce joueur phare ?")) return;
+    try {
+      await clubsApi.deleteJoueurPhare(id);
+      setJoueurs(prev => prev.filter(j => j.id !== id));
+      setMessage({ type:"success", texte:"Joueur supprimé." });
+      if (mode==="edit" && editId===id) setMode(null);
+    } catch { setMessage({ type:"error", texte:"Erreur lors de la suppression." }); }
+  }
+
+  if (loading) return <Pulse />;
+  if (!clubId) return <div className="p-6"><div className="p-4 rounded-xl border border-yellow-300 bg-yellow-50 text-yellow-700 text-sm">⚠️ Aucun club associé.</div></div>;
+
   return (
     <div className="flex-1 flex flex-col min-w-0">
-      {/* En tête */}
-      <div className="flex items-center justify-between px-6 py-4 border-b border-border-light dark:border-border-dark bg-white dark:bg-card-dark">
-        <h1 className="text-2xl font-black text-text-primary-light dark:text-text-primary-dark">
-          Gestion des joueurs phares de l'équipe
-        </h1>
-        <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark">
-          Identifiez et enregistrez les talents prometteurs du basketball
-          béninois.
-        </p>
+      <div className="px-4 sm:px-6 py-4 border-b border-border-light dark:border-border-dark bg-white dark:bg-card-dark flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h1 className="text-xl font-black text-text-primary-light dark:text-text-primary-dark">Joueurs Phares</h1>
+          <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark">{joueurs.length} joueur{joueurs.length!==1?"s":""} mis en avant</p>
+        </div>
+        {mode===null && <button onClick={ouvrirNouveauForm} className="px-4 py-2 rounded-lg bg-orange-basket text-white text-sm font-semibold hover:opacity-90 transition">+ Ajouter un joueur</button>}
       </div>
 
-      <main>
-        <div className="grid grid-cols-3 gap-6">
-          {/* colonne de gauche */}
-          <div className="col-span-2 flex flex-col gap-4">
-            <div className="bg-white dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-5">
-              <h3 className="text-sm font-bold text-text-primary-light dark:text-text-primary-dark mb-4 flex items-center gap-2">
-                👤 Identification du Joueur
-              </h3>
+      {message && <div className={`mx-6 mt-4 px-4 py-3 rounded-xl text-sm font-semibold ${message.type==="error"?"bg-red-100 text-red-700":"bg-green-100 text-green-700"}`}>{message.texte}</div>}
 
-              <div className="grid grid-cols-2 gap-4 mb-4">
-                <div>
-                  <label className="text-[10px] text-text-secondary-light dark:text-text-secondary-dark mb-1 block uppercase tracking-widest">
-                    Nom Complet
-                  </label>
-
-                  <input
-                    type="text"
-                    placeholder="Ex: Jean-Baptiste Salami"
-                    value={formData.nom}
-                    onChange={(e) =>
-                      setFormData({ ...formData, nom: e.target.value })
-                    }
-                    className="w-full px-3 py-2 rounded-lg border border-border-light dark:border-border-dark bg-transparent text-sm text-text-primary-light dark:text-text-primary-dark outline-none focus:border-blue-text transition-colors"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] text-text-secondary-light dark:text-text-secondary-dark mb-1 block uppercase tracking-widest">
-                    Âge
-                  </label>
-                  <input
-                    type="number"
-                    placeholder="Ex: 18"
-                    value={formData.age}
-                    onChange={(e) =>
-                      setFormData({ ...formData, age: e.target.value })
-                    }
-                    className="w-full px-3 py-2 rounded-lg border border-border-light dark:border-border-dark bg-transparent text-sm text-text-primary-light dark:text-text-primary-dark outline-none focus:border-blue-text transition-colors"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] text-text-secondary-light dark:text-text-secondary-dark mb-1 block uppercase tracking-widest">
-                    Club actuel
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.club}
-                    onChange={(e) =>
-                      setFormData({ ...formData, club: e.target.value })
-                    }
-                    className="w-full px-3 py-2 rounded-lg border border-border-light dark:border-border-dark bg-transparent text-sm text-text-primary-light dark:text-text-primary-dark outline-none focus:border-blue-text transition-colors"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-[10px] text-text-secondary-light dark:text-text-secondary-dark mb-1 block uppercase tracking-widest">
-                    Biographie & Parcours
-                  </label>
-                  <textarea
-                    rows={4}
-                    placeholder="Décrivez le parcours du joueur, son style de jeu et son potentiel..."
-                    value={formData.biographie}
-                    onChange={(e) =>
-                      setFormData({ ...formData, biographie: e.target.value })
-                    }
-                    className="w-full px-3 py-2 rounded-lg border border-border-light dark:border-border-dark bg-transparent text-sm text-text-primary-light dark:text-text-primary-dark outline-none focus:border-blue-text transition-colors resize-none"
-                  />
-                </div>
-              </div>
-
-              {/* Acoplissement */}
-              <div className="bg-white dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-5">
-                <h3 className="text-sm font-bold text-text-primary-light dark:text-text-primary-dark mb-4 flex items-center gap-2">
-                  ⚡ Caractéristiques
-                </h3>
-                <div className="grid grid-cols-3 gap-4 mb-4">
-                  <div>
-                    <label className="text-[10px] text-text-secondary-light dark:text-text-secondary-dark mb-1 block uppercase tracking-widest">
-                      Taille (CM)
-                    </label>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="number"
-                        placeholder="198"
-                        value={formData.taille}
-                        onChange={(e) =>
-                          setFormData({ ...formData, taille: e.target.value })
-                        }
-                        className="w-full px-3 py-2 rounded-lg border border-border-light dark:border-border-dark bg-transparent text-sm text-text-primary-light dark:text-text-primary-dark outline-none focus:border-blue-text transition-colors"
-                      />
-                      <span className="text-xs text-text-secondary-light dark:text-text-secondary-dark shrink-0">
-                        cm
-                      </span>
-                    </div>
-                  </div>
-                  <div>
-                    <label className="text-[10px] text-text-secondary-light dark:text-text-secondary-dark mb-1 block uppercase tracking-widest">
-                      Poids (KG)
-                    </label>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="number"
-                        placeholder="92"
-                        value={formData.poids}
-                        onChange={(e) =>
-                          setFormData({ ...formData, poids: e.target.value })
-                        }
-                        className="w-full px-3 py-2 rounded-lg border border-border-light dark:border-border-dark bg-transparent text-sm text-text-primary-light dark:text-text-primary-dark outline-none focus:border-blue-text transition-colors"
-                      />
-                      <span className="text-xs text-text-secondary-light dark:text-text-secondary-dark shrink-0">
-                        kg
-                      </span>
-                    </div>
-                  </div>
-                  <div>
-                    <label className="text-[10px] text-text-secondary-light dark:text-text-secondary-dark mb-1 block uppercase tracking-widest">
-                      Envergure(CM)
-                    </label>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="number"
-                        placeholder="205"
-                        value={formData.envergure}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            envergure: e.target.value,
-                          })
-                        }
-                        className="w-full px-3 py-2 rounded-lg border border-border-light dark:border-border-dark bg-transparent text-sm text-text-primary-light dark:text-text-primary-dark outline-none focus:border-blue-text transition-colors"
-                      />
-                      <span className="text-xs text-text-secondary-light dark:text-text-secondary-dark shrink-0">
-                        cm
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                {/* Accomplissment */}
-                <div>
-                  <label className="text-[10px] text-text-secondary-light dark:text-text-secondary-dark mb-2 block uppercase tracking-widest">
-                    Liste des acommplissements
-                  </label>
-                  <div className="flex items-center gap-2 mb-3">
-                    <input
-                      type="text"
-                      placeholder="Ex: MVP National U18 2023"
-                      value={accomplissement}
-                      onChange={(e) => setAccomplissement(e.target.value)}
-                      onKeyDown={(e) =>
-                        e.key === "Enter" && ajouterAccomplissement()
-                      }
-                      className="flex-1 px-3 py-2 rounded-lg border border-border-light dark:border-border-dark bg-transparent text-sm text-text-primary-light dark:text-text-primary-dark outline-none focus:border-blue-text transition-colors"
-                    />
-                    <button
-                      onClick={ajouterAccomplissement}
-                      className="w-8 h-8 rounded-lg bg-blue-text text-white font-bold hover:opacity-90 transition-opacity flex items-center justify-center shrink-0"
-                    >
-                      +
-                    </button>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {accomplissements.map((acc, index) => (
-                      <span
-                        key={index}
-                        className="flex items-center gap-1 px-3 py-1 rounded-full bg-blue-text/10 text-blue-text text-xs font-medium"
-                      >
-                        {acc}
-                        <button
-                          onClick={() => supprimerAccomplissement(index)}
-                          className="ml-1 hover:text-red-400 transition-colors"
-                        >
-                          ×
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
+      <main className="flex-1 p-4 sm:p-6 overflow-y-auto pb-24">
+        {mode!==null ? (
+          <div className="max-w-2xl flex flex-col gap-4">
+            <div className="flex items-center gap-3 mb-2">
+              <button onClick={()=>setMode(null)} className="text-xs text-text-secondary-light dark:text-text-secondary-dark hover:text-orange-basket">← Retour</button>
+              <h2 className="text-lg font-bold text-text-primary-light dark:text-text-primary-dark">{mode==="new"?"Nouveau joueur phare":"Modifier le joueur"}</h2>
             </div>
-            {/* Bouton enrégister */}
-            <div className="gap-2 mt-4 flex justify-end">
-              <button className=" flex items-center gap-2 px-4 py-2 rounded-lg bg-green-700 text-white text-s font-semibold hover:opacity-90 transition-opacity">
-                Enregistrer 🖨
-              </button>
+            {/* Photo */}
+            <div className="bg-white dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-5 flex items-center gap-5">
+              <div className="w-20 h-20 rounded-full bg-gray-100 dark:bg-bg-dark border overflow-hidden shrink-0 flex items-center justify-center">
+                {photoPreview?<img src={photoPreview} alt="photo" className="w-full h-full object-cover"/>:<span className="text-3xl">🏀</span>}
+              </div>
+              <label className="cursor-pointer text-xs text-orange-basket hover:underline">
+                {photoPreview?"Changer la photo":"Ajouter une photo"}
+                <input type="file" accept="image/*" className="hidden" onChange={handlePhotoChange}/>
+              </label>
+            </div>
+            {/* Champs */}
+            <div className="bg-white dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <JF label="Nom complet *" value={form.nom} onChange={v=>setForm(f=>({...f,nom:v}))} placeholder="Ex: Koffi Jean"/>
+              <JF label="Âge *" type="number" value={form.age} onChange={v=>setForm(f=>({...f,age:v}))}/>
+              <div>
+                <label className="text-xs text-text-secondary-light dark:text-text-secondary-dark mb-1 block">Position</label>
+                <select value={form.position} onChange={e=>setForm(f=>({...f,position:e.target.value}))} className="w-full px-3 py-2 rounded-lg border border-border-light dark:border-border-dark bg-white dark:bg-card-dark text-sm outline-none focus:border-orange-basket">
+                  <option value="">Sélectionner</option>
+                  {POSITIONS.map(p=><option key={p}>{p}</option>)}
+                </select>
+              </div>
+              <JF label="Club actuel" value={form.current_club} onChange={v=>setForm(f=>({...f,current_club:v}))}/>
+            </div>
+            <div className="bg-white dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <JF label="Taille (cm)" type="number" value={form.height_cm} onChange={v=>setForm(f=>({...f,height_cm:v}))}/>
+              <JF label="Poids (kg)" type="number" value={form.weight_kg} onChange={v=>setForm(f=>({...f,weight_kg:v}))}/>
+              <JF label="Envergure (cm)" type="number" value={form.wingspan_cm} onChange={v=>setForm(f=>({...f,wingspan_cm:v}))}/>
+            </div>
+            <div className="bg-white dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-5 flex flex-col gap-4">
+              <div>
+                <label className="text-xs text-text-secondary-light dark:text-text-secondary-dark mb-1 block">Biographie</label>
+                <textarea rows={3} value={form.bio} onChange={e=>setForm(f=>({...f,bio:e.target.value}))} placeholder="Parcours, points forts..." className="w-full px-3 py-2 rounded-lg border border-border-light dark:border-border-dark bg-transparent text-sm outline-none focus:border-orange-basket resize-none"/>
+              </div>
+              <JF label="Lien highlights (YouTube/Vimeo)" type="url" value={form.video_highlights_url} onChange={v=>setForm(f=>({...f,video_highlights_url:v}))} placeholder="https://..."/>
+            </div>
+            <div className="flex gap-3">
+              <button onClick={()=>setMode(null)} className="px-4 py-2 rounded-lg border text-sm text-text-secondary-light hover:border-red-400 hover:text-red-400 transition">Annuler</button>
+              <button onClick={handleSave} disabled={saving} className="px-4 py-2 rounded-lg bg-emerald-500 text-white text-sm font-semibold hover:opacity-90 disabled:opacity-50 transition">{saving?"Enregistrement...":"💾 Enregistrer"}</button>
             </div>
           </div>
-          {/* Colonne de droite */}
-          <div className="col-span-1 flex flex-col gap-4">
-            <div className="bg-white dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-5">
-              <h3 className="text-sm font-bold text-text-primary-light dark:text-text-primary-dark mb-4 flex items-center gap-2">
-                🎥 Vidéos Highlights
-              </h3>
-
-              {/* Zone de téléchargement  vidéo */}
-              <label className="block rounded-xl border-2 border-dashed border-border-light dark:border-border-dark p-6 flex flex-col items-center justify-center gap-2 cursor-pointer hover:border-blue-text transition-colors mb-3">
-                <span className="text-2xl">📁</span>
-                <p className="text-sm font-medium text-text-primary-light dark:text-text-primary-dark">
-                  Téléverser une vidéo
-                </p>
-                <p className="text-[10px] text-text-secondary-light dark:text-text-secondary-dark text-center">
-                  Format MP4, MOV. Max 200MB. Ou glissez-déposez le fichier ici.
-                </p>
-                <input
-                  type="file"
-                  accept="video/*"
-                  className="hidden"
-                  onChange={(e) => setVideo(e.target.files[0])}
-                />
-              </label>
-
-              <div>
-                <p className="text-[10px] text-text-secondary-light dark:text-text-secondary-dark mb-2 uppercase tracking-widest">
-                  Vidéos Importées
-                </p>
-                <div className="flex items-center gap-3 p-2 rounded-lg border border-border-light dark:border-border-dark">
-                  <div className="w-8 h-8 rounded-lg bg-green-500/20 flex items-center justify-center shrink-0">
-                    🎬
+        ) : mode === "distinctions" ? (
+          <SectionDistinctions joueur={joueurs.find(j=>j.id===editId)} onRetour={()=>setMode(null)} onRefresh={charger} />
+        ) : joueurs.length===0 ? (
+          <div className="text-center py-20 text-text-secondary-light dark:text-text-secondary-dark">
+            <p className="text-4xl mb-3">⭐</p>
+            <p className="font-semibold">Aucun joueur phare</p>
+            <p className="text-sm mt-1">Mettez en avant vos meilleurs joueurs</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+            {joueurs.map(j=>(
+              <div key={j.id} className="bg-white dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark overflow-hidden">
+                <div className="h-48 bg-gray-100 dark:bg-bg-dark relative">
+                  {j.photo?<img src={j.photo} alt={j.nom} className="w-full h-full object-cover"/>:<div className="w-full h-full flex items-center justify-center text-5xl">🏀</div>}
+                  {j.position&&<span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-orange-basket text-white text-[10px] font-bold">{j.position}</span>}
+                </div>
+                <div className="p-4">
+                  <p className="font-bold text-text-primary-light dark:text-text-primary-dark">{j.nom}</p>
+                  <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark mb-1">{j.age} ans{j.current_club?` · ${j.current_club}`:""}</p>
+                  {(j.height_cm||j.weight_kg)&&<p className="text-xs text-text-secondary-light dark:text-text-secondary-dark mb-2">{j.height_cm?`📏 ${j.height_cm}cm`:""} {j.weight_kg?`⚖️ ${j.weight_kg}kg`:""}</p>}
+                  {j.bio&&<p className="text-xs text-text-secondary-light dark:text-text-secondary-dark line-clamp-2 mb-3">{j.bio}</p>}
+                  <div className="flex gap-2 flex-wrap">
+                    <button onClick={()=>ouvrirEdition(j)} className="flex-1 text-xs py-1.5 rounded-lg border border-border-light dark:border-border-dark hover:border-orange-basket hover:text-orange-basket transition">✏️ Modifier</button>
+                    <button onClick={()=>{setEditId(j.id);setMode("distinctions");}} className="flex-1 text-xs py-1.5 rounded-lg border border-border-light dark:border-border-dark hover:border-blue-text hover:text-blue-text transition">⭐ Distinctions</button>
+                    <button onClick={()=>handleDelete(j.id)} className="flex-1 text-xs py-1.5 rounded-lg border border-border-light dark:border-border-dark hover:border-red-400 hover:text-red-400 transition">🗑</button>
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-medium text-text-primary-light dark:text-text-primary-dark truncate">
-                      {video ? video.name : "Best_Dunks_202..."}
-                    </p>
-                    <p className="text-[10px] text-text-secondary-light dark:text-text-secondary-dark">
-                      {video ? "En cours..." : "60.2MB · Terminé"}
-                    </p>
-                  </div>
-                  <button className="text-text-secondary-light dark:text-text-secondary-dark hover:text-red-400 transition-colors shrink-0">
-                    🗑️
-                  </button>
                 </div>
               </div>
-            </div>
-
-            {/* Photo de profil */}
-            <div className="bg-white dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-5">
-              <h3 className="text-sm font-bold text-text-primary-light dark:text-text-primary-dark mb-4 flex items-center gap-2">
-                🖼️ Photo de Profil
-              </h3>
-
-              <label className="block rounded-xl border-2 border-dashed border-border-light dark:border-border-dark p-6 flex flex-col items-center justify-center gap-2 cursor-pointer hover:border-blue-text transition-colors mb-3">
-                {photo ? (
-                  <img
-                    src={URL.createObjectURL(photo)}
-                    alt="profil"
-                    className="w-16 h-16 rounded-full object-cover"
-                  />
-                ) : (
-                  <span className="text-2xl">📷</span>
-                )}
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => setPhoto(e.target.files[0])}
-                />
-              </label>
-
-              <p className="text-[10px] text-text-secondary-light dark:text-text-secondary-dark text-center mb-3">
-                Format JPG ou PNG recommandé. Max 5MB.
-              </p>
-              <button className="w-full text-xs text-blue-text hover:underline">
-                Choisir une image
-              </button>
-            </div>
-
-            {/* Conseil Coach */}
-            <div className="bg-blue-text/10 rounded-xl border border-blue-text/20 p-4 flex items-start gap-3">
-              <span className="text-blue-text shrink-0">ℹ️</span>
-              <div>
-                <p className="text-xs font-bold text-blue-text mb-1">
-                  Conseil Coach
-                </p>
-                <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark">
-                  Plus les données physiques sont précises, plus le joueur sera
-                  visible par les recruteurs internationaux.
-                </p>
-              </div>
-            </div>
+            ))}
           </div>
-        </div>
+        )}
       </main>
+    </div>
+  );
+}
+
+function SectionDistinctions({ joueur, onRetour, onRefresh }) {
+  const [titre, setTitre]   = useState("");
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg]       = useState(null);
+  const [liste, setListe]   = useState(joueur?.accomplissements || []);
+
+  async function ajouter() {
+    if (!titre.trim()) return;
+    setSaving(true); setMsg(null);
+    try {
+      const res = await clubsApi.addAccomplissement(joueur.id, { titre: titre.trim() });
+      setListe(prev => [...prev, res]);
+      setTitre("");
+      setMsg({ type: "success", texte: "Distinction ajoutée !" });
+      onRefresh();
+    } catch (e) {
+      setMsg({ type: "error", texte: e.message || "Erreur" });
+    } finally { setSaving(false); }
+  }
+
+  async function supprimer(pk) {
+    if (!confirm("Supprimer cette distinction ?")) return;
+    try {
+      await clubsApi.deleteAccomplissement(pk);
+      setListe(prev => prev.filter(a => a.id !== pk));
+      onRefresh();
+    } catch { setMsg({ type: "error", texte: "Erreur lors de la suppression." }); }
+  }
+
+  if (!joueur) return null;
+
+  return (
+    <div className="max-w-lg flex flex-col gap-4">
+      <div className="flex items-center gap-3 mb-2">
+        <button onClick={onRetour} className="text-xs text-text-secondary-light dark:text-text-secondary-dark hover:text-orange-basket">← Retour</button>
+        <h2 className="text-lg font-bold text-text-primary-light dark:text-text-primary-dark">Distinctions — {joueur.nom}</h2>
+      </div>
+
+      {msg && <div className={`px-4 py-3 rounded-xl text-sm font-semibold ${msg.type==="error"?"bg-red-100 text-red-700":"bg-green-100 text-green-700"}`}>{msg.texte}</div>}
+
+      <div className="bg-white dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-5 flex flex-col gap-3">
+        <h3 className="text-sm font-bold text-text-primary-light dark:text-text-primary-dark">Ajouter une distinction</h3>
+        <div className="flex gap-2">
+          <input type="text" value={titre} onChange={e=>setTitre(e.target.value)}
+            onKeyDown={e=>e.key==="Enter"&&ajouter()}
+            placeholder="Ex: MVP U19 2024, Champion Régional..."
+            className="flex-1 px-3 py-2 rounded-lg border border-border-light dark:border-border-dark bg-transparent text-sm outline-none focus:border-orange-basket transition"/>
+          <button onClick={ajouter} disabled={saving||!titre.trim()}
+            className="px-4 py-2 rounded-lg bg-orange-basket text-white text-sm font-semibold hover:opacity-90 disabled:opacity-50 transition">
+            {saving ? "..." : "+ Ajouter"}
+          </button>
+        </div>
+      </div>
+
+      <div className="bg-white dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-5">
+        <h3 className="text-sm font-bold text-text-primary-light dark:text-text-primary-dark mb-3">Distinctions actuelles ({liste.length})</h3>
+        {liste.length === 0 ? (
+          <p className="text-sm text-text-secondary-light dark:text-text-secondary-dark">Aucune distinction pour le moment.</p>
+        ) : (
+          <ul className="space-y-2">
+            {liste.map(a => (
+              <li key={a.id} className="flex items-center justify-between gap-3 p-3 rounded-lg bg-bg-light dark:bg-bg-dark border border-border-light dark:border-border-dark">
+                <span className="flex items-center gap-2 text-sm text-text-primary-light dark:text-text-primary-dark">
+                  <span className="text-orange-basket">⭐</span> {a.titre}
+                </span>
+                <button onClick={()=>supprimer(a.id)} className="text-xs text-red-400 hover:text-red-600 transition shrink-0">✕</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function JF({ label, value, onChange, type="text", placeholder="" }) {
+  return (
+    <div>
+      <label className="text-xs text-text-secondary-light dark:text-text-secondary-dark mb-1 block">{label}</label>
+      <input type={type} value={value} placeholder={placeholder} onChange={e=>onChange(e.target.value)}
+        className="w-full px-3 py-2 rounded-lg border border-border-light dark:border-border-dark bg-transparent text-sm outline-none focus:border-orange-basket transition"/>
+    </div>
+  );
+}
+
+function Pulse() {
+  return (
+    <div className="p-6 space-y-4 animate-pulse">
+      <div className="h-8 w-40 bg-gray-200 dark:bg-gray-700 rounded"/>
+      <div className="grid grid-cols-3 gap-4">{[0,1,2].map(i=><div key={i} className="h-64 bg-gray-200 dark:bg-gray-700 rounded-xl"/>)}</div>
     </div>
   );
 }

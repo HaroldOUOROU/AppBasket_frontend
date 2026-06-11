@@ -1,436 +1,274 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { clubsApi, authApi } from "../../services/api";
 
-const categories = ["U14", "U16", "U18", "U20", "Sénior"];
-const sexes = ["Tous", "Garçons", "Filles", "Mixte"];
-const typesMedias = ["Match", "Entraînement", "Événement", "Portrait", "Presse"];
+const CATEGORIES = ["Match", "Entraînement", "Événement", "Portrait", "Presse"];
 
-const ordreTypes = ["Match", "Entraînement", "Événement", "Portrait", "Presse"];
+function youtubeId(url) {
+  if (!url) return null;
+  const patterns = [
+    /youtube\.com\/watch\?v=([^&]+)/,
+    /youtu\.be\/([^?]+)/,
+    /youtube\.com\/embed\/([^?]+)/,
+    /youtube\.com\/shorts\/([^?]+)/,
+  ];
+  for (const p of patterns) { const m = url.match(p); if (m) return m[1]; }
+  return null;
+}
+function videoThumb(url) {
+  const yid = youtubeId(url);
+  return yid ? `https://img.youtube.com/vi/${yid}/hqdefault.jpg` : null;
+}
+const GENRES = ["Garçons", "Filles", "Mixte"];
+const FORMATS = ["photo", "video"];
 
-const iconeParType = {
-  Match: "🏀",
-  Entraînement: "🏃",
-  Événement: "🎉",
-  Portrait: "📸",
-  Presse: "📰",
-};
+export default function Medias() {
+  const [clubId, setClubId] = useState(null);
+  const [medias, setMedias] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState(null);
+  const [filtreFormat, setFiltreFormat] = useState("tous");
+  const [mode, setMode] = useState(null); // null | "new"
 
-const mediasInitiaux = [
-  { id: 1, titre: "Élan vs ASPAC", description: "Finale du championnat U18", categorie: "U18", sexe: "Garçons", typeMedia: "Match", format: "photo", date: "12 Mai 2024", taille: "2.4MB" },
-  { id: 2, titre: "Séance physique", description: "Préparation d'avant saison", categorie: "U14", sexe: "Filles", typeMedia: "Entraînement", format: "video", date: "10 Mai 2024", taille: "40MB" },
-  { id: 3, titre: "Séance intensive lundi", description: "", categorie: "U18", sexe: "Garçons", typeMedia: "Entraînement", format: "photo", date: "8 Mai 2024", taille: "1.8MB" },
-  { id: 4, titre: "Portrait Jean Koffi", description: "Entraîneur principal", categorie: "Sénior", sexe: "Garçons", typeMedia: "Portrait", format: "photo", date: "5 Mai 2024", taille: "3.1MB" },
-  { id: 5, titre: "Cérémonie des titres", description: "Remise des médailles", categorie: "U20", sexe: "Mixte", typeMedia: "Événement", format: "photo", date: "1 Mai 2024", taille: "4.2MB" },
-  { id: 6, titre: "Interview Coach", description: "Interview d'après match", categorie: "Sénior", sexe: "Garçons", typeMedia: "Presse", format: "video", date: "28 Avril 2024", taille: "120MB" },
-];
+  const [form, setForm] = useState({ titre: "", categorie: "Match", genre: "Mixte", format: "photo", video_url: "" });
+  const [photo, setPhoto] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState(null);
 
-export default function GestionMedias() {
-  const [categorieActive, setCategorieActive] = useState("U18");
-  const [sexeActif, setSexeActif] = useState("Tous");
-  const [typeActif, setTypeActif] = useState("Tous");
-  const [medias, setMedias] = useState(mediasInitiaux);
-  const [showFormulaire, setShowFormulaire] = useState(false);
-  const [dragging, setDragging] = useState(false);
-
-  const [newMedia, setNewMedia] = useState({
-    titre: "",
-    description: "",
-    categorie: "U18",
-    sexe: "Garçons",
-    typeMedia: "Match",
-    format: "photo",
-    fichier: null,
-  });
-
-  // Filtrage
-  const mediasFiltres = medias.filter((m) => {
-    const matchCategorie = m.categorie === categorieActive;
-    const matchSexe = sexeActif === "Tous" || m.sexe === sexeActif;
-    const matchType = typeActif === "Tous" || m.typeMedia === typeActif;
-    return matchCategorie && matchSexe && matchType;
-  });
-
-  // Grouper par type dans l'ordre défini
-  const mediasGroupes = ordreTypes.reduce((acc, type) => {
-    const items = mediasFiltres.filter((m) => m.typeMedia === type);
-    if (items.length > 0) acc[type] = items;
-    return acc;
-  }, {});
-
-  const supprimerMedia = (id) => setMedias(medias.filter((m) => m.id !== id));
-
-  const ajouterMedia = () => {
-    if (!newMedia.titre) return;
-    setMedias([{
-      ...newMedia,
-      id: Date.now(),
-      date: new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }),
-      taille: newMedia.fichier ? `${(newMedia.fichier.size / 1024 / 1024).toFixed(1)}MB` : "—",
-    }, ...medias]);
-    setNewMedia({ titre: "", description: "", categorie: "U18", sexe: "Garçons", typeMedia: "Match", format: "photo", fichier: null });
-    setShowFormulaire(false);
-  };
-
-  const handleDrop = (e) => {
-    e.preventDefault();
-    setDragging(false);
-    const fichiers = Array.from(e.dataTransfer.files);
-    if (fichiers[0]) {
-      setNewMedia({ ...newMedia, fichier: fichiers[0], format: fichiers[0].type.startsWith("video") ? "video" : "photo" });
-      setShowFormulaire(true);
+  useEffect(() => {
+    async function load() {
+      let id = JSON.parse(localStorage.getItem("coach") || "{}").club;
+      if (!id) { try { const me = await authApi.me(); id = me.coach?.club; } catch {} }
+      if (!id) { setLoading(false); return; }
+      setClubId(id);
+      await charger(id);
+      setLoading(false);
     }
-  };
+    load();
+  }, []);
+
+  async function charger(id) {
+    const data = await clubsApi.medias(id || clubId, {});
+    setMedias(data.results ?? data);
+  }
+
+  function handlePhotoChange(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    setPhoto(file);
+    setPhotoPreview(URL.createObjectURL(file));
+  }
+
+  async function handleSave() {
+    if (!form.titre.trim()) {
+      setMessage({ type: "error", texte: "Le titre est obligatoire." });
+      return;
+    }
+    if (form.format === "photo" && !photo) {
+      setMessage({ type: "error", texte: "Veuillez sélectionner une photo." });
+      return;
+    }
+    if (form.format === "video" && !form.video_url) {
+      setMessage({ type: "error", texte: "Veuillez entrer un lien vidéo." });
+      return;
+    }
+    setSaving(true);
+    setMessage(null);
+    try {
+      const fd = new FormData();
+      fd.append("titre", form.titre.trim());
+      fd.append("categorie", form.categorie);
+      fd.append("genre", form.genre);
+      fd.append("format", form.format);
+      if (form.format === "photo" && photo) fd.append("photo", photo);
+      if (form.format === "video") fd.append("video_url", form.video_url);
+      await clubsApi.addMedia(clubId, fd);
+      await charger();
+      setMode(null);
+      setPhoto(null);
+      setPhotoPreview(null);
+      setForm({ titre: "", categorie: "Match", genre: "Mixte", format: "photo", video_url: "" });
+      setMessage({ type: "success", texte: "Média ajouté !" });
+    } catch (e) {
+      const msg = e.data ? Object.values(e.data).flat()[0] : e.message;
+      setMessage({ type: "error", texte: msg });
+    } finally { setSaving(false); }
+  }
+
+  async function handleDelete(id) {
+    if (!confirm("Supprimer ce média ?")) return;
+    try {
+      await clubsApi.deleteMedia(id);
+      setMedias(prev => prev.filter(m => m.id !== id));
+      setMessage({ type: "success", texte: "Média supprimé." });
+    } catch {
+      setMessage({ type: "error", texte: "Erreur lors de la suppression." });
+    }
+  }
+
+  const mediasFiltres = filtreFormat === "tous" ? medias : medias.filter(m => m.format === filtreFormat);
+
+  if (loading) return <LoadingPulse />;
+
+  if (!clubId) return (
+    <div className="p-6">
+      <div className="p-4 rounded-xl border border-yellow-300 bg-yellow-50 text-yellow-700 text-sm">
+        ⚠️ Aucun club associé.
+      </div>
+    </div>
+  );
 
   return (
     <div className="flex-1 flex flex-col min-w-0">
-
-      {/* HEADER */}
-      <div className="flex items-center justify-between px-6 py-4 border-b border-border-light dark:border-border-dark bg-white dark:bg-card-dark">
+      <div className="px-4 sm:px-6 py-4 border-b border-border-light dark:border-border-dark bg-white dark:bg-card-dark flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-black text-text-primary-light dark:text-text-primary-dark">
-            Médias & Galerie
-          </h1>
-          <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark">
-            Gérez les photos et vidéos par catégorie et par sexe.
-          </p>
+          <h1 className="text-xl font-black text-text-primary-light dark:text-text-primary-dark">Médias</h1>
+          <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark">{medias.length} fichier{medias.length !== 1 ? "s" : ""}</p>
         </div>
+        {mode === null && (
+          <button onClick={() => { setMode("new"); setMessage(null); }} className="px-4 py-2 rounded-lg bg-orange-basket text-white text-sm font-semibold hover:opacity-90 transition">
+            + Ajouter un média
+          </button>
+        )}
       </div>
 
-      <main className="flex-1 p-6 overflow-auto flex flex-col gap-6">
+      {message && (
+        <div className={`mx-6 mt-4 px-4 py-3 rounded-xl text-sm font-semibold ${message.type === "error" ? "bg-red-100 text-red-700" : "bg-green-100 text-green-700"}`}>
+          {message.texte}
+        </div>
+      )}
 
-        {/* FILTRES */}
-        <div className="bg-white dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-4 flex flex-col gap-4">
+      <main className="flex-1 p-4 sm:p-6 overflow-y-auto pb-24">
+        {mode === "new" ? (
+          <div className="max-w-lg flex flex-col gap-4">
+            <div className="flex items-center gap-3 mb-2">
+              <button onClick={() => setMode(null)} className="text-xs text-text-secondary-light dark:text-text-secondary-dark hover:text-orange-basket transition">← Retour</button>
+              <h2 className="text-lg font-bold text-text-primary-light dark:text-text-primary-dark">Nouveau média</h2>
+            </div>
 
-          {/* Catégorie */}
-          <div>
-            <p className="text-[10px] text-text-secondary-light dark:text-text-secondary-dark uppercase tracking-widest mb-2">
-              Catégorie
-            </p>
-            <div className="flex items-center gap-2 flex-wrap">
-              {categories.map((cat) => (
-                <button
-                  key={cat}
-                  onClick={() => setCategorieActive(cat)}
-                  className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all
-                    ${categorieActive === cat
-                      ? "bg-orange-basket text-white"
-                      : "border border-border-light dark:border-border-dark text-text-secondary-light dark:text-text-secondary-dark hover:border-orange-basket hover:text-orange-basket"
-                    }`}
-                >
-                  {cat}
+            <div className="bg-white dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-5 flex flex-col gap-4">
+              {/* Titre */}
+              <div>
+                <label className="text-xs text-text-secondary-light dark:text-text-secondary-dark mb-1 block">Titre *</label>
+                <input type="text" value={form.titre} onChange={e => setForm(f => ({ ...f, titre: e.target.value }))} placeholder="Ex: Finale U18, Portrait Coach..."
+                  className="w-full px-3 py-2 rounded-lg border border-border-light dark:border-border-dark bg-transparent text-sm outline-none focus:border-orange-basket transition" />
+              </div>
+
+              {/* Format */}
+              <div>
+                <label className="text-xs text-text-secondary-light dark:text-text-secondary-dark mb-2 block">Format</label>
+                <div className="flex gap-2">
+                  {FORMATS.map(f => (
+                    <button key={f} onClick={() => setForm(prev => ({ ...prev, format: f }))}
+                      className={`px-4 py-2 rounded-lg text-sm font-semibold border transition-all ${form.format === f ? "bg-orange-basket text-white border-orange-basket" : "border-border-light dark:border-border-dark text-text-secondary-light dark:text-text-secondary-dark hover:border-orange-basket"}`}>
+                      {f === "photo" ? "📷 Photo" : "🎬 Vidéo"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Photo ou URL vidéo */}
+              {form.format === "photo" ? (
+                <div>
+                  <label className="text-xs text-text-secondary-light dark:text-text-secondary-dark mb-2 block">Photo *</label>
+                  {photoPreview && <img src={photoPreview} alt="aperçu" className="w-full h-40 object-cover rounded-lg mb-2 border border-border-light dark:border-border-dark" />}
+                  <label className="cursor-pointer text-xs text-orange-basket hover:underline">
+                    {photoPreview ? "Changer la photo" : "Sélectionner une photo"}
+                    <input type="file" accept="image/*" className="hidden" onChange={handlePhotoChange} />
+                  </label>
+                </div>
+              ) : (
+                <div>
+                  <label className="text-xs text-text-secondary-light dark:text-text-secondary-dark mb-1 block">Lien YouTube/Vimeo *</label>
+                  <input type="url" value={form.video_url} onChange={e => setForm(f => ({ ...f, video_url: e.target.value }))} placeholder="https://youtube.com/..."
+                    className="w-full px-3 py-2 rounded-lg border border-border-light dark:border-border-dark bg-transparent text-sm outline-none focus:border-orange-basket transition" />
+                </div>
+              )}
+
+              {/* Catégorie */}
+              <div>
+                <label className="text-xs text-text-secondary-light dark:text-text-secondary-dark mb-1 block">Catégorie</label>
+                <select value={form.categorie} onChange={e => setForm(f => ({ ...f, categorie: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-lg border border-border-light dark:border-border-dark bg-white dark:bg-card-dark text-sm outline-none focus:border-orange-basket">
+                  {CATEGORIES.map(c => <option key={c}>{c}</option>)}
+                </select>
+              </div>
+
+              {/* Genre */}
+              <div>
+                <label className="text-xs text-text-secondary-light dark:text-text-secondary-dark mb-1 block">Genre</label>
+                <select value={form.genre} onChange={e => setForm(f => ({ ...f, genre: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-lg border border-border-light dark:border-border-dark bg-white dark:bg-card-dark text-sm outline-none focus:border-orange-basket">
+                  {GENRES.map(g => <option key={g}>{g}</option>)}
+                </select>
+              </div>
+            </div>
+
+            <div className="flex gap-3">
+              <button onClick={() => setMode(null)} className="px-4 py-2 rounded-lg border text-sm text-text-secondary-light hover:border-red-400 hover:text-red-400 transition">Annuler</button>
+              <button onClick={handleSave} disabled={saving} className="px-4 py-2 rounded-lg bg-emerald-500 text-white text-sm font-semibold hover:opacity-90 disabled:opacity-50 transition">
+                {saving ? "Envoi..." : "💾 Enregistrer"}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* Filtres */}
+            <div className="flex gap-2 mb-6">
+              {[{ v: "tous", l: "Tous" }, { v: "photo", l: "📷 Photos" }, { v: "video", l: "🎬 Vidéos" }].map(f => (
+                <button key={f.v} onClick={() => setFiltreFormat(f.v)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${filtreFormat === f.v ? "bg-orange-basket text-white" : "border border-border-light dark:border-border-dark text-text-secondary-light dark:text-text-secondary-dark hover:border-orange-basket hover:text-orange-basket"}`}>
+                  {f.l}
                 </button>
               ))}
             </div>
-          </div>
 
-          <div className="flex items-start gap-8">
-
-            {/* Sexe */}
-            <div>
-              <p className="text-[10px] text-text-secondary-light dark:text-text-secondary-dark uppercase tracking-widest mb-2">
-                Sexe
-              </p>
-              <div className="flex items-center gap-2">
-                {sexes.map((sexe) => (
-                  <button
-                    key={sexe}
-                    onClick={() => setSexeActif(sexe)}
-                    className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all
-                      ${sexeActif === sexe
-                        ? "bg-blue-text text-white"
-                        : "border border-border-light dark:border-border-dark text-text-secondary-light dark:text-text-secondary-dark hover:border-blue-text hover:text-blue-text"
-                      }`}
-                  >
-                    {sexe === "Garçons" ? "👦" : sexe === "Filles" ? "👧" : sexe === "Mixte" ? "👥" : "🔄"} {sexe}
-                  </button>
-                ))}
+            {mediasFiltres.length === 0 ? (
+              <div className="text-center py-20 text-text-secondary-light dark:text-text-secondary-dark">
+                <p className="text-4xl mb-3">📷</p>
+                <p className="font-semibold">Aucun média</p>
+                <p className="text-sm mt-1">Ajoutez des photos ou vidéos de votre club</p>
               </div>
-            </div>
-
-            {/* Type de média */}
-            <div>
-              <p className="text-[10px] text-text-secondary-light dark:text-text-secondary-dark uppercase tracking-widest mb-2">
-                Type de média
-              </p>
-              <div className="flex items-center gap-2 flex-wrap">
-                <button
-                  onClick={() => setTypeActif("Tous")}
-                  className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all
-                    ${typeActif === "Tous"
-                      ? "bg-gray-700 text-white"
-                      : "border border-border-light dark:border-border-dark text-text-secondary-light dark:text-text-secondary-dark hover:border-gray-700 hover:text-gray-700 dark:hover:border-gray-400 dark:hover:text-gray-400"
-                    }`}
-                >
-                  Tous
-                </button>
-                {typesMedias.map((type) => (
-                  <button
-                    key={type}
-                    onClick={() => setTypeActif(type)}
-                    className={`flex items-center gap-1 px-4 py-1.5 rounded-full text-sm font-medium transition-all
-                      ${typeActif === type
-                        ? "bg-gray-700 text-white"
-                        : "border border-border-light dark:border-border-dark text-text-secondary-light dark:text-text-secondary-dark hover:border-gray-700 hover:text-gray-700 dark:hover:border-gray-400 dark:hover:text-gray-400"
-                      }`}
-                  >
-                    {iconeParType[type]} {type}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-          </div>
-        </div>
-
-        {/* ZONE AJOUT MÉDIA */}
-        {!showFormulaire ? (
-          <div
-            onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={handleDrop}
-            onClick={() => setShowFormulaire(true)}
-            className={`rounded-xl border-2 border-dashed p-8 flex flex-col items-center justify-center gap-2 transition-all cursor-pointer
-              ${dragging
-                ? "border-orange-basket bg-orange-basket/5"
-                : "border-border-light dark:border-border-dark hover:border-orange-basket hover:bg-orange-basket/5"
-              }`}
-          >
-            <div className="w-12 h-12 rounded-full bg-orange-basket/10 flex items-center justify-center text-2xl">
-              +
-            </div>
-            <p className="text-sm font-medium text-text-primary-light dark:text-text-primary-dark">
-              Cliquez pour ajouter un média
-            </p>
-            <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark">
-              ou glissez-déposez vos fichiers ici · Photos JPG, PNG · Vidéos MP4, MOV · Max 200MB
-            </p>
-          </div>
-        ) : (
-
-          /* FORMULAIRE AJOUT */
-          <div className="bg-white dark:bg-card-dark rounded-xl border border-orange-basket p-5 flex flex-col gap-4">
-            <h3 className="text-sm font-bold text-text-primary-light dark:text-text-primary-dark">
-              ➕ Ajouter un média
-            </h3>
-
-            {/* Zone upload */}
-            <label
-              onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setDragging(false);
-                const f = e.dataTransfer.files[0];
-                if (f) setNewMedia({ ...newMedia, fichier: f, format: f.type.startsWith("video") ? "video" : "photo" });
-              }}
-              className={`rounded-xl border-2 border-dashed p-6 flex flex-col items-center justify-center gap-2 cursor-pointer transition-all
-                ${dragging ? "border-orange-basket bg-orange-basket/5" : "border-border-light dark:border-border-dark hover:border-orange-basket"}`}
-            >
-              {newMedia.fichier ? (
-                <div className="flex items-center gap-2">
-                  <span className="text-2xl">{newMedia.format === "video" ? "🎥" : "🖼️"}</span>
-                  <p className="text-sm font-medium text-text-primary-light dark:text-text-primary-dark">
-                    {newMedia.fichier.name}
-                  </p>
-                </div>
-              ) : (
-                <>
-                  <span className="text-3xl">🖼️</span>
-                  <p className="text-sm font-medium text-text-primary-light dark:text-text-primary-dark">
-                    Glissez-déposez ou cliquez pour choisir
-                  </p>
-                </>
-              )}
-              <input
-                type="file"
-                accept="image/*,video/*"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files[0];
-                  if (f) setNewMedia({ ...newMedia, fichier: f, format: f.type.startsWith("video") ? "video" : "photo" });
-                }}
-              />
-            </label>
-
-            {/* Titre */}
-            <div>
-              <label className="text-[10px] text-text-secondary-light dark:text-text-secondary-dark mb-1 block uppercase tracking-widest">
-                Titre
-              </label>
-              <input
-                type="text"
-                placeholder="Ex: Finale U18 Garçons"
-                value={newMedia.titre}
-                onChange={(e) => setNewMedia({ ...newMedia, titre: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg border border-border-light dark:border-border-dark bg-transparent text-sm text-text-primary-light dark:text-text-primary-dark outline-none focus:border-orange-basket transition-colors"
-              />
-            </div>
-
-            {/* Description */}
-            <div>
-              <label className="text-[10px] text-text-secondary-light dark:text-text-secondary-dark mb-1 block uppercase tracking-widest">
-                Description (optionnel)
-              </label>
-              <textarea
-                rows={2}
-                placeholder="Ajoutez une courte description..."
-                value={newMedia.description}
-                onChange={(e) => setNewMedia({ ...newMedia, description: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg border border-border-light dark:border-border-dark bg-transparent text-sm text-text-primary-light dark:text-text-primary-dark outline-none focus:border-orange-basket transition-colors resize-none"
-              />
-            </div>
-
-            {/* Catégorie + Sexe + Type */}
-            <div className="grid grid-cols-3 gap-4">
-              <div>
-                <label className="text-[10px] text-text-secondary-light dark:text-text-secondary-dark mb-1 block uppercase tracking-widest">
-                  Catégorie
-                </label>
-                <select
-                  value={newMedia.categorie}
-                  onChange={(e) => setNewMedia({ ...newMedia, categorie: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-border-light dark:border-border-dark bg-white dark:bg-card-dark text-sm text-text-primary-light dark:text-text-primary-dark outline-none focus:border-orange-basket transition-colors"
-                >
-                  {categories.map((c) => <option key={c}>{c}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="text-[10px] text-text-secondary-light dark:text-text-secondary-dark mb-1 block uppercase tracking-widest">
-                  Sexe
-                </label>
-                <select
-                  value={newMedia.sexe}
-                  onChange={(e) => setNewMedia({ ...newMedia, sexe: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-border-light dark:border-border-dark bg-white dark:bg-card-dark text-sm text-text-primary-light dark:text-text-primary-dark outline-none focus:border-orange-basket transition-colors"
-                >
-                  {["Garçons", "Filles", "Mixte"].map((s) => <option key={s}>{s}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="text-[10px] text-text-secondary-light dark:text-text-secondary-dark mb-1 block uppercase tracking-widest">
-                  Type de média
-                </label>
-                <select
-                  value={newMedia.typeMedia}
-                  onChange={(e) => setNewMedia({ ...newMedia, typeMedia: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-border-light dark:border-border-dark bg-white dark:bg-card-dark text-sm text-text-primary-light dark:text-text-primary-dark outline-none focus:border-orange-basket transition-colors"
-                >
-                  {typesMedias.map((t) => <option key={t}>{t}</option>)}
-                </select>
-              </div>
-            </div>
-
-            {/* Boutons */}
-            <div className="flex items-center justify-end gap-3">
-              <button
-                onClick={() => setShowFormulaire(false)}
-                className="px-4 py-2 rounded-lg border border-border-light dark:border-border-dark text-sm font-medium text-text-primary-light dark:text-text-primary-dark hover:border-red-400 hover:text-red-400 transition-all"
-              >
-                Annuler
-              </button>
-              <button
-                onClick={ajouterMedia}
-                className="px-4 py-2 rounded-lg bg-orange-basket text-white text-sm font-semibold hover:opacity-90 transition-opacity"
-              >
-                Enregistrer le média
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* MÉDIAS GROUPÉS PAR TYPE */}
-        {Object.keys(mediasGroupes).length > 0 ? (
-          <div className="flex flex-col gap-8">
-            {Object.entries(mediasGroupes).map(([type, items]) => (
-              <div key={type}>
-
-                {/* Titre du groupe */}
-                <div className="flex items-center gap-3 mb-4">
-                  <span className="text-xl">{iconeParType[type]}</span>
-                  <h2 className="text-base font-bold text-text-primary-light dark:text-text-primary-dark">
-                    {type}s
-                  </h2>
-                  <span className="text-xs text-text-secondary-light dark:text-text-secondary-dark">
-                    {items.length} fichier{items.length > 1 ? "s" : ""}
-                  </span>
-                  <div className="flex-1 h-px bg-border-light dark:bg-border-dark" />
-                </div>
-
-                {/* Grille */}
-                <div className="grid grid-cols-3 gap-4">
-                  {items.map((media) => (
-                    <div
-                      key={media.id}
-                      className="bg-white dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark overflow-hidden hover:-translate-y-1 transition-all group"
-                    >
-                      {/* Miniature */}
-                      <div className="relative h-40 bg-gray-100 dark:bg-bg-dark flex items-center justify-center">
-                        <span className="text-4xl">
-                          {media.format === "video" ? "🎥" : "🖼️"}
-                        </span>
-                        {media.format === "video" && (
-                          <div className="absolute inset-0 flex items-center justify-center">
-                            <div className="w-10 h-10 rounded-full bg-black/50 flex items-center justify-center text-white">
-                              ▶
-                            </div>
-                          </div>
-                        )}
-                        {/* Actions hover */}
-                        <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <button className="w-7 h-7 rounded-lg bg-white/90 text-blue-text hover:bg-white transition-colors flex items-center justify-center text-xs">
-                            ✏️
-                          </button>
-                          <button
-                            onClick={() => supprimerMedia(media.id)}
-                            className="w-7 h-7 rounded-lg bg-white/90 text-red-400 hover:bg-white transition-colors flex items-center justify-center text-xs"
-                          >
-                            🗑️
-                          </button>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                {mediasFiltres.map(m => (
+                  <div key={m.id} className="bg-white dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark overflow-hidden">
+                    {m.format === "photo" ? (
+                      <img src={m.photo} alt={m.titre || m.categorie} className="w-full h-40 object-cover" />
+                    ) : videoThumb(m.video_url) ? (
+                      <a href={m.video_url} target="_blank" rel="noreferrer" className="block relative h-40">
+                        <img src={videoThumb(m.video_url)} alt={m.titre} className="w-full h-full object-cover" />
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/30 hover:bg-black/20 transition">
+                          <div className="w-12 h-12 rounded-full bg-white/90 flex items-center justify-center text-orange-basket text-xl shadow">▶</div>
                         </div>
-                        {/* Badge sexe */}
-                        <span className="absolute top-2 left-2 text-[10px] px-2 py-0.5 rounded-full bg-black/50 text-white font-bold">
-                          {media.sexe}
-                        </span>
+                      </a>
+                    ) : (
+                      <div className="h-40 bg-gray-900 flex items-center justify-center">
+                        <a href={m.video_url} target="_blank" rel="noreferrer" className="text-white text-4xl hover:scale-110 transition-transform">▶️</a>
                       </div>
-
-                      {/* Infos */}
-                      <div className="p-3">
-                        <p className="text-sm font-bold text-text-primary-light dark:text-text-primary-dark truncate mb-1">
-                          {media.titre}
-                        </p>
-                        {media.description && (
-                          <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark mb-2 line-clamp-2">
-                            {media.description}
-                          </p>
-                        )}
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-orange-basket/10 text-orange-basket font-medium">
-                            {media.categorie}
-                          </span>
-                          <span className="text-[10px] text-text-secondary-light dark:text-text-secondary-dark">
-                            {media.taille}
-                          </span>
-                        </div>
-                        <p className="text-[10px] text-text-secondary-light dark:text-text-secondary-dark mt-1">
-                          {media.date}
-                        </p>
+                    )}
+                    <div className="p-3 flex items-center justify-between">
+                      <div>
+                        <p className="text-xs font-semibold text-text-primary-light dark:text-text-primary-dark">{m.categorie}</p>
+                        <p className="text-[10px] text-text-secondary-light dark:text-text-secondary-dark">{m.genre} · {m.format}</p>
                       </div>
+                      <button onClick={() => handleDelete(m.id)} className="text-xs px-2 py-1 rounded border border-border-light dark:border-border-dark hover:border-red-400 hover:text-red-400 transition">🗑</button>
                     </div>
-                  ))}
-                </div>
-
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        ) : (
-          <div className="flex flex-col items-center justify-center h-40 bg-white dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark gap-2">
-            <span className="text-3xl">📭</span>
-            <p className="text-sm text-text-secondary-light dark:text-text-secondary-dark">
-              Aucun média pour cette sélection
-            </p>
-          </div>
+            )}
+          </>
         )}
-
       </main>
+    </div>
+  );
+}
+
+function LoadingPulse() {
+  return (
+    <div className="p-6 space-y-4 animate-pulse">
+      <div className="h-8 w-32 bg-gray-200 dark:bg-gray-700 rounded" />
+      <div className="grid grid-cols-3 gap-4">{[0,1,2,3,4,5].map(i=><div key={i} className="h-48 bg-gray-200 dark:bg-gray-700 rounded-xl"/>)}</div>
     </div>
   );
 }

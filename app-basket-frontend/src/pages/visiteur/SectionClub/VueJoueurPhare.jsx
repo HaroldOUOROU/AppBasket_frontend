@@ -1,240 +1,151 @@
-import NavBar from "../../../components/NavBar";
+import { useState, useEffect } from "react";
+import { useParams, Link } from "react-router-dom";
+import NavBarClub from "../../../components/NavBarClub";
 import Footer from "../../../components/Footer";
 import HeaderClub from "../../../components/HeaderClub";
 import OngletsClub from "../../../components/OngletsClub";
-import { useState } from "react";
-import { useParams } from "react-router-dom";
+import { clubsApi } from "../../../services/api";
 
-const pepites = [
-  {
-    id: 1,
-    nom: "Koffi Junior",
-    club: "2A2B",
-    poste: "Meneur (PG)",
-    age: 17,
-    taille: "1.85m",
-    poids: "78kg",
-    envergure: "1.92m",
-
-    biographie:
-      "Explosif en transition et excellent visionnaire. Koffi Junior domine par sa vitesse et sa lecture du jeu.",
-    accomplissements: [
-      "MVP U19 2023",
-      "Champion Régional",
-      "dhdhjdji",
-      "Finaliste Coupe du Bénin U18",
-    ],
-    image:
-      "https://lh3.googleusercontent.com/aida-public/AB6AXuDBz1qEz4U7-ujFbCV5kd3W1xah6IJ32WsE6OyBNc0vrCKz18LqoUufKQmSA6p7-GQSsz_vfg_VA5IYZ7HroydjsBEwBWkKyj_aUWiNlUVRUAHmBWYkp-IMJU-lnXTi2IHNb02r7CD839CN-UjS_1fwoGuG2y6fhiWbJwxDKOX_th1izr4vRfjf-k4MWFSmaM0hCQsMY5GJjah05nIR5Z2EKrQ__XkmvrXhreBi0A3iaXHoqLf62nDuKGrkTNauf3E4EF6yUyDDJQ",
-  },
-  {
-    id: 2,
-    nom: "Samuel Bio Jr.",
-    club: "2A2B",
-    poste: "Pivot (C)",
-    age: 19,
-    taille: "2.11m",
-    poids: "104kg",
-    envergure: "2.18m",
-
-    biographie:
-      "Un colosse dans la peinture. Samuel domine par sa présence défensive et son timing au contre.",
-    accomplissements: [
-      "All-Star Game Espoirs",
-      "Meilleur Rebondeur Championnat National Jeunes 2023",
-    ],
-    image:
-      "https://lh3.googleusercontent.com/aida-public/AB6AXuDCpytkJMZsw5Io0E1-KvmDCdyXTz7IwxWtVxgBhyE3RiaYI6gcBDyGHwa9Jb-Gyr4smmlfrm1p4L3E6WbZEj0_J3Zc3aLjuEodzVCHKhR7jPOAKx6-gac3IzZqS2tualoV7W5sgJXVgy_NBZVBgOT_iTauLupw9ByxkEigMOwL6J3PeDeop_UtJHLeFchEP3aiQaGBt8l8v0eZvIw5vL9-RlGIDd6yrZwQu85ag4htSo8MUJZiYI2sFT5Yv69JfUDZEg-EckUYEg",
-  },
-  {
-    id: 3,
-    nom: "Idriss Gogan",
-    club: "2A2B",
-    poste: "Ailier Fort (PF)",
-    age: 18,
-    taille: "2.01m",
-    poids: "92kg",
-    envergure: "2.08m",
-
-    biographie:
-      "Polyvalent et athlétique. Idriss excelle dans les situations de un contre un.",
-    accomplissements: ["Finaliste Coupe du Bénin U18"],
-    image:
-      "https://lh3.googleusercontent.com/aida-public/AB6AXuDPBWoF8hdgZKqnoVYqTV2CHEyM_joXC5mDuUjuhX7eYkW2FvZrdS8qLn2DilJ0VCh8aecnqPBc_a2oJtxW-_OJgzbPigGUp2wrUkRBWrLa8NzlxNnE9T_2NnmHKhQ5lPDQVN9JiyqggPCTEMcYSt65jtYoAmSS37CmsrpakEoF41oIOI0xXMhB3Sl9GHHvzdmym5jRGE2a9on33M4quz_V6Y-JhMWCIZhlb2RbwOB26V3VZI-5DI2kSZA7uaAMHQ1z0b3VuqDA3w",
-  },
-];
-
-export default function JoueursPhares() {
+export default function VueJoueurPhare() {
   const { id } = useParams();
-  const club = {
-    nom: "Héritier 2A2B",
-    initiale: "2A2B",
-  };
-  const [joueurActif, setJoueurActif] = useState(null);
+  const [club, setClub]       = useState(null);
+  const [joueurs, setJoueurs] = useState([]);
+  const [actif, setActif]     = useState(null);
+  const [loading, setLoading] = useState(true);
 
-  const handleSelect = (joueur) => {
-    setJoueurActif(joueurActif?.id === joueur.id ? null : joueur);
-  };
+  const token  = localStorage.getItem("access_token");
+  const user   = token ? JSON.parse(localStorage.getItem("user") || "null") : null;
+  const isCoach = user?.role === "COACH";
+
+  useEffect(() => {
+    Promise.all([clubsApi.detail(id), clubsApi.joueursPhares(id)])
+      .then(([clubData, joueursData]) => {
+        setClub(clubData);
+        const liste = joueursData.results ?? joueursData;
+        setJoueurs(liste);
+        if (liste.length > 0) setActif(liste[0]);
+      })
+      .catch(console.error)
+      .finally(() => setLoading(false));
+  }, [id]);
+
+  if (loading) return (
+    <div className="min-h-screen bg-bg-light dark:bg-bg-dark">
+      <NavBarClub />
+      <div className="max-w-5xl mx-auto px-4 py-8 animate-pulse space-y-4">
+        <div className="h-32 rounded-xl bg-gray-200 dark:bg-gray-700" />
+        <div className="h-64 rounded-xl bg-gray-200 dark:bg-gray-700" />
+      </div>
+    </div>
+  );
 
   return (
     <div className="min-h-screen bg-bg-light dark:bg-bg-dark">
-      <NavBar />
+      <NavBarClub />
       <main className="max-w-5xl mx-auto px-4 py-8">
-        <HeaderClub club={club} />
+        {!isCoach && (
+          <div className="mb-6">
+            <Link to="/clubs" className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-border-light dark:border-border-dark hover:border-orange-basket hover:text-orange-basket transition-all text-sm font-medium text-text-secondary-light dark:text-text-secondary-dark">
+              🏟️ Annuaire des clubs
+            </Link>
+          </div>
+        )}
+
+        {club && <HeaderClub clubId={id} club={{ nom: club.nom, ville: club.ville, statutLabel: club.statut, areneNom: club.arena_name, areneLocalisation: club.arena_location, logo: club.logo, primaryColor: club.primary_color, followersCount: club.followers_count }} />}
         <OngletsClub baseUrl={`/clubs/${id}`} />
 
-        <div className="flex flex-col gap-2 mb-8">
-          <p className="text-sm text-text-secondary-light dark:text-text-secondary-dark">
-            Une sélection de talents : cliquez sur un joueur pour afficher son
-            profil et ses points forts.
-          </p>
-        </div>
+        <div className="mt-6">
+          <h2 className="text-2xl font-black text-text-primary-light dark:text-text-primary-dark mb-2">Joueurs Phares</h2>
+          <p className="text-sm text-text-secondary-light dark:text-text-secondary-dark mb-6">Les talents incontournables du club.</p>
 
-        <div className="mb-8">
-          <h2 className="text-3xl font-black text-text-primary-light dark:text-text-primary-dark">
-            Joueurs Phare du Club
-          </h2>
-          <p className="text-text-secondary-light dark:text-text-secondary-dark mt-2">
-            Les futurs talents de 2A2B
-          </p>
-        </div>
-
-        <div className="grid grid-cols-12 gap-6">
-          <div className="col-span-4 lg:col-span-3 space-y-4">
-            {pepites.map((joueur) => (
-              <div
-                key={joueur.id}
-                onClick={(e) => {
-                  handleSelect(joueur);
-                  e.currentTarget.scrollIntoView({
-                    behavior: "smooth",
-                    block: "center",
-                  });
-                }}
-                className={`group cursor-pointer rounded-2xl p-4 border-2 transition-all hover:scale-105 hover:shadow-2xl ${
-                  joueurActif?.id === joueur.id
-                    ? "border-orange-basket bg-gradient-to-br from-orange-basket/5 shadow-orange-basket/25 ring-2 ring-orange-basket/30"
-                    : "border-border-light dark:border-border-dark hover:border-orange-basket/50"
-                }`}
-              >
-                <div
-                  className="w-full h-32 rounded-xl flex items-center justify-center overflow-hidden relative"
-                  style={{
-                    backgroundImage: `url(${joueur.image})`,
-                    backgroundSize: "cover",
-                    backgroundPosition: "center",
-                  }}
-                >
-                  <div className="absolute inset-0 bg-black/40 group-hover:bg-black/20 transition-all"></div>
-                </div>
-
-                <h3 className="font-black text-lg mt-3 truncate">
-                  {joueur.nom}
-                </h3>
-                <p className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                  {joueur.poste}
-                </p>
-                <span className="text-xs text-text-secondary-light dark:text-text-secondary-dark">
-                  {joueur.age} ans
-                </span>
-              </div>
-            ))}
-          </div>
-
-          {!joueurActif && (
-            <div className="col-span-8 flex items-center justify-center">
-              <p className="text-text-secondary-light dark:text-text-secondary-dark text-sm">
-                Sélectionnez un joueur pour afficher son profil
-              </p>
+          {joueurs.length === 0 ? (
+            <div className="text-center py-16 text-text-secondary-light dark:text-text-secondary-dark">
+              <p className="text-4xl mb-4">🏀</p>
+              <p>Aucun joueur phare renseigné pour le moment.</p>
             </div>
-          )}
-
-          {joueurActif && (
-            <>
-              <div className="col-span-5">
-                <div className="bg-gray-900 rounded-xl overflow-hidden h-64 flex items-center justify-center relative mb-3">
-                  {joueurActif.video ? (
-                    <video
-                      src={joueurActif.video}
-                      controls
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex flex-col items-center gap-3 text-center px-6">
-                      <div className="w-14 h-14 rounded-full bg-orange-basket/20 flex items-center justify-center">
-                        <span className="text-2xl">▶</span>
-                      </div>
-                      <p className="text-white font-bold text-sm">
-                        HIGHLIGHTS MIXTAPE 2024
-                      </p>
-                      <p className="text-orange-basket text-xs font-semibold uppercase tracking-widest">
-                        Profil détaillé · {joueurActif.nom}
-                      </p>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Liste */}
+              <div className="lg:col-span-4 space-y-3">
+                {joueurs.map(j => (
+                  <div key={j.id} onClick={() => setActif(j)}
+                    className={`cursor-pointer rounded-2xl p-4 border-2 transition-all hover:scale-105 ${actif?.id === j.id ? "border-orange-basket bg-orange-basket/5 ring-2 ring-orange-basket/30" : "border-border-light dark:border-border-dark hover:border-orange-basket/50"}`}>
+                    <div className="w-full h-32 rounded-xl overflow-hidden bg-gray-100 dark:bg-gray-700 mb-3 flex items-center justify-center">
+                      {j.photo
+                        ? <img src={j.photo} alt={j.nom} className="w-full h-full object-cover" />
+                        : <span className="text-4xl font-black text-orange-basket">{j.nom.charAt(0)}</span>
+                      }
                     </div>
-                  )}
-                  <div className="absolute bottom-2 left-2 flex items-center gap-2">
-                    <span className="text-[10px] px-2 py-0.5 rounded bg-white/20 text-white font-bold">
-                      HD 1080p
-                    </span>
+                    <h3 className="font-black text-sm text-text-primary-light dark:text-text-primary-dark truncate">{j.nom}</h3>
+                    <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark">{j.position} · {j.age} ans</p>
                   </div>
-                </div>
-
-                <div className="bg-white dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-4">
-                  <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark uppercase tracking-widest mb-1">
-                    Profil en vedette
-                  </p>
-                  <p className="text-base font-black text-text-primary-light dark:text-text-primary-dark">
-                    {joueurActif.nom}
-                  </p>
-                  <p className="text-xs text-orange-basket font-semibold">
-                    {joueurActif.poste} · {joueurActif.age} ans
-                  </p>
-                  <div className="flex items-center gap-4 mt-3 text-xs text-text-secondary-light dark:text-text-secondary-dark">
-                    <span>📏 {joueurActif.taille}</span>
-                    <span>⚖️ {joueurActif.poids}</span>
-                    <span>🦅 Envergure {joueurActif.envergure}</span>
-                  </div>
-                </div>
+                ))}
               </div>
 
-              <div className="col-span-3 lg:col-span-4 flex flex-col gap-4">
-                <div className="bg-white dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-4 py-4">
-                  <p className="text-[10px] text-text-secondary-light dark:text-secondary-dark uppercase tracking-widest mb-2">
-                    Présentation
-                  </p>
-                  <div className="bg-white dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-4">
-                    <h3 className="text-lg font-black">{joueurActif.nom}</h3>
+              {/* Détail */}
+              {actif && (
+                <div className="lg:col-span-8 bg-white dark:bg-card-dark rounded-2xl border border-border-light dark:border-border-dark overflow-hidden">
+                  <div className="h-48 bg-orange-basket/10 flex items-center justify-center">
+                    {actif.photo
+                      ? <img src={actif.photo} alt={actif.nom} className="w-full h-full object-cover" />
+                      : <span className="text-8xl font-black text-orange-basket/40">{actif.nom.charAt(0)}</span>
+                    }
                   </div>
+                  <div className="p-6 flex flex-col gap-4">
+                    <div>
+                      <h2 className="text-2xl font-black text-text-primary-light dark:text-text-primary-dark">{actif.nom}</h2>
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-orange-basket text-white font-bold">{actif.position}</span>
+                    </div>
 
-                  <div className="bg-white dark:bg-card-dark rounded-xl border p-4">
-                    <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark leading-relaxed italic">
-                      "{joueurActif.biographie}"
-                    </p>
-                  </div>
-                  <div className="bg-white dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-4">
-                    <p className="text-[10px] text-text-secondary-light dark:text-text-secondary-dark uppercase tracking-widest mb-3">
-                      Accomplissements
-                    </p>
-                    <div className="flex flex-col gap-2">
-                      {joueurActif.accomplissements.map((acc, i) => (
-                        <div key={i} className="flex items-center gap-2">
-                          <span className="text-orange-basket shrink-0">
-                            🏅
-                          </span>
-                          <p className="text-xs text-text-primary-light dark:text-text-primary-dark">
-                            {acc}
-                          </p>
+                    <div className="grid grid-cols-3 gap-3">
+                      {[
+                        { label: "Âge", val: actif.age ? `${actif.age} ans` : "—" },
+                        { label: "Taille", val: actif.height_cm ? `${actif.height_cm} cm` : "—" },
+                        { label: "Poids", val: actif.weight_kg ? `${actif.weight_kg} kg` : "—" },
+                      ].map(({ label, val }) => (
+                        <div key={label} className="rounded-xl bg-bg-light dark:bg-bg-dark border border-border-light dark:border-border-dark p-3 text-center">
+                          <p className="text-[10px] uppercase tracking-widest text-text-secondary-light dark:text-text-secondary-dark mb-1">{label}</p>
+                          <p className="text-sm font-black text-text-primary-light dark:text-text-primary-dark">{val}</p>
                         </div>
                       ))}
                     </div>
+
+                    {actif.wingspan_cm && (
+                      <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark">
+                        📐 Envergure : <span className="font-bold text-text-primary-light dark:text-text-primary-dark">{actif.wingspan_cm} cm</span>
+                      </p>
+                    )}
+
+                    {actif.bio && (
+                      <p className="text-sm text-text-secondary-light dark:text-text-secondary-dark leading-relaxed">{actif.bio}</p>
+                    )}
+
+                    {actif.video_highlights_url && (
+                      <a href={actif.video_highlights_url} target="_blank" rel="noreferrer"
+                        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-orange-basket/10 text-orange-basket text-xs font-semibold hover:bg-orange-basket hover:text-white transition-all">
+                        🎬 Voir les highlights
+                      </a>
+                    )}
+
+                    {actif.accomplissements?.length > 0 && (
+                      <div>
+                        <h4 className="text-xs font-bold uppercase tracking-widest text-orange-basket mb-2">Accomplissements</h4>
+                        <ul className="space-y-1">
+                          {actif.accomplissements.map(a => (
+                            <li key={a.id} className="flex items-center gap-2 text-sm text-text-primary-light dark:text-text-primary-dark">
+                              <span className="text-orange-basket">⭐</span> {a.titre}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                   </div>
                 </div>
-              </div>
-            </>
+              )}
+            </div>
           )}
         </div>
       </main>
-
       <Footer />
     </div>
   );

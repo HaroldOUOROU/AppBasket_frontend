@@ -1,204 +1,279 @@
-import React, { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import { clubsApi, publicationsApi } from "../../services/api";
 
-const recentPublications = [
-  {
-    id: 1,
-    titre: "Victoire contre équipe locale !",
-    temps: "Il y a 2h",
-    type: "Résultat",
+const TYPE_ICON = {
+  Actualités: "📰",
+  Résultat: "🏆",
+  Planning: "📅",
+  Événement: "⭐",
+};
+
+const STATUT_BADGE = {
+  en_attente: {
+    label: "En attente",
+    cls: "bg-orange-basket/15 text-orange-basket",
   },
-  {
-    id: 2,
-    titre: "Entraînement U16 reporté",
-    temps: "Hier",
-    type: "Planning",
-  },
-  {
-    id: 3,
-    titre: "Nouveau joueur signé",
-    temps: "2 jours",
-    type: "Actualité",
-  },
-];
+  publie: { label: "Publié", cls: "bg-green-500/10 text-green-600" },
+  refuse: { label: "Refusé", cls: "bg-red-500/10 text-red-500" },
+};
 
 export default function DashboardHome() {
-  const [stats] = useState({
-    totalJoueurs: 67,
-    licensed: 58,
-    staff: 5,
-    publications: 23,
-  });
+  const [club, setClub] = useState(null);
+  const [stats, setStats] = useState(null);
+  const [publications, setPublications] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const user = JSON.parse(localStorage.getItem("user") || "{}");
+
+  useEffect(() => {
+    const coachData = JSON.parse(localStorage.getItem("coach") || "{}");
+    const clubId = coachData.club;
+
+    if (!clubId) {
+      setLoading(false);
+      return;
+    }
+
+    Promise.all([
+      clubsApi.detail(clubId),
+      clubsApi.effectif(clubId),
+      clubsApi.staff(clubId),
+      clubsApi.palmares(clubId),
+      // On récupère les publications du coach via son club
+      fetch(`/api/publications/club/${clubId}/`, {
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("access_token")}`,
+        },
+      }).then((r) => r.json()),
+    ])
+      .then(([clubDetail, effectifRaw, staffRaw, palmaresRaw, pubsRaw]) => {
+        setClub(clubDetail);
+
+        const effectif = effectifRaw.results ?? effectifRaw;
+        const staff = staffRaw.results ?? staffRaw;
+        const palmares = palmaresRaw.results ?? palmaresRaw;
+
+        const totalJoueurs = effectif.reduce(
+          (s, c) => s + (c.males_total || 0) + (c.females_total || 0),
+          0,
+        );
+        const licencies = effectif.reduce(
+          (s, c) => s + (c.males_licensed || 0) + (c.females_licensed || 0),
+          0,
+        );
+
+        const listePubs = pubsRaw.results ?? pubsRaw;
+        setStats({
+          totalJoueurs,
+          licencies,
+          staff: staff.length,
+          palmares: palmares.length,
+        });
+        setPublications(listePubs.slice(0, 5));
+      })
+      .catch(console.error)
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="p-6 space-y-4 animate-pulse">
+        <div className="h-20 rounded-xl bg-gray-200 dark:bg-gray-700" />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {[1, 2, 3, 4].map((i) => (
+            <div
+              key={i}
+              className="h-24 rounded-xl bg-gray-200 dark:bg-gray-700"
+            />
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="flex-1 flex flex-col min-w-0">
-      {/* Header */}
-      <div className="px-6 py-8 border-b border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark">
-        <div className="flex items-center gap-4">
-          <div className="text-4xl">🏀</div>
-          <div>
-            <h1 className="text-3xl font-black text-text-primary-light dark:text-text-primary-dark">
-              Dashboard Coach
-            </h1>
-            <p className="text-sm text-text-secondary-light dark:text-text-secondary-dark">
-              Résumé rapide et actions importantes
-            </p>
+    <div className="space-y-6 pb-8">
+      {/* Bannière club */}
+      <div className="bg-card-light dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-5 flex items-center gap-4">
+        {club?.logo ? (
+          <img
+            src={club.logo}
+            alt={club.nom}
+            className="w-14 h-14 rounded-xl object-cover shrink-0"
+          />
+        ) : (
+          <div className="w-14 h-14 rounded-xl bg-orange-basket/15 flex items-center justify-center text-2xl shrink-0">
+            🏀
           </div>
+        )}
+        <div>
+          <h1 className="text-xl font-black text-text-primary-light dark:text-text-primary-dark">
+            {club ? club.nom : "Mon Club"}
+          </h1>
+          <p className="text-sm text-text-secondary-light dark:text-text-secondary-dark">
+            Bonjour Coach {user.first_name}. Bienvenue sur votre tableau de bord !
+          </p>
+          {club && (
+            <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark mt-0.5">
+              📍 {club.ville}
+              {club.statut ? ` · ${club.statut}` : ""}
+            </p>
+          )}
         </div>
       </div>
 
-      <main className="p-6 space-y-8">
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          <div className="bg-gradient-to-br from-blue-text/10 p-6 rounded-xl border shadow-lg">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-12 h-12 bg-blue-text/20 rounded-xl flex items-center justify-center text-2xl">
-                👥
-              </div>
-              <h3 className="font-semibold text-text-primary-light dark:text-text-primary-dark">
-                Effectif
-              </h3>
-            </div>
-            <p className="text-3xl font-black text-blue-text">
-              {stats.totalJoueurs}
-            </p>
-            <p className="text-sm text-text-secondary-light dark:text-text-secondary-dark mt-1">
-              {stats.licensed} licenciés
-            </p>
-          </div>
-
-          <div className="bg-gradient-to-br from-orange-basket/10 p-6 rounded-xl border shadow-lg">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-12 h-12 bg-orange-basket/20 rounded-xl flex items-center justify-center text-2xl">
-                🧑‍🏫
-              </div>
-              <h3 className="font-semibold text-text-primary-light dark:text-text-primary-dark">
-                Staff
-              </h3>
-            </div>
-            <p className="text-3xl font-black text-orange-basket">
-              {stats.staff}
-            </p>
-            <p className="text-sm text-text-secondary-light dark:text-text-secondary-dark mt-1">
-              Coachs & assistants
-            </p>
-          </div>
-
-          <div className="bg-gradient-to-br from-green-500/10 p-6 rounded-xl border shadow-lg">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-12 h-12 bg-green-500/20 rounded-xl flex items-center justify-center text-2xl">
-                🚀
-              </div>
-              <h3 className="font-semibold text-text-primary-light dark:text-text-primary-dark">
-                Publications
-              </h3>
-            </div>
-            <p className="text-3xl font-black text-green-600">
-              {stats.publications}
-            </p>
-            <p className="text-sm text-text-secondary-light dark:text-text-secondary-dark mt-1">
-              Posts créés
-            </p>
-          </div>
-
-          <div className="bg-gradient-to-br from-purple-500/10 p-6 rounded-xl border shadow-lg">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-12 h-12 bg-purple-500/20 rounded-xl flex items-center justify-center text-2xl">
-                🏆
-              </div>
-              <h3 className="font-semibold text-text-primary-light dark:text-text-primary-dark">
-                Palmarès
-              </h3>
-            </div>
-            <p className="text-3xl font-black text-purple-600">12</p>
-            <p className="text-sm text-text-secondary-light dark:text-text-secondary-dark mt-1">
-              Titres
-            </p>
-          </div>
+      {/* Avertissement pas de club */}
+      {!club && (
+        <div className="p-4 rounded-xl border border-yellow-300 bg-yellow-50 dark:bg-yellow-900/20 text-yellow-700 dark:text-yellow-400 text-sm">
+          ⚠️ Aucun club ne vous est encore associé. Contactez l'administrateur.
         </div>
+      )}
 
-        {/* Quick Actions */}
-        <div>
-          <h3 className="text-xl font-bold text-text-primary-light dark:text-text-primary-dark mb-6 flex items-center gap-3">
-            Actions rapides
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      {/* Statistiques */}
+      {stats && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <StatCard
+            icon="👥"
+            label="Joueurs"
+            value={stats.totalJoueurs}
+            sub={`${stats.licencies} licenciés`}
+          />
+          <StatCard icon="🧑‍🏫" label="Staff" value={stats.staff} sub="membres" />
+          <StatCard
+            icon="🏆"
+            label="Palmarès"
+            value={stats.palmares}
+            sub="titres"
+          />
+          <StatCard
+            icon="📰"
+            label="Publications"
+            value={publications.length}
+            sub="récentes"
+          />
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Publications récentes */}
+        <div className="lg:col-span-2 bg-card-light dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark overflow-hidden">
+          <div className="flex items-center justify-between px-5 py-4 border-b border-border-light dark:border-border-dark">
+            <h2 className="font-bold text-text-primary-light dark:text-text-primary-dark">
+              Publications récentes
+            </h2>
             <Link
               to="/dashboardCoach/publication"
-              className="bg-gradient-to-r from-blue-text to-orange-basket text-white p-6 rounded-xl font-semibold text-center hover:shadow-xl transition-all shadow-lg group"
+              className="text-xs text-orange-basket font-semibold hover:underline"
             >
-              <div className="text-2xl mb-3">🚀</div>
-              Publication
-            </Link>
-            <Link
-              to="/dashboardCoach/effectif"
-              className="bg-gradient-to-r from-green-600 to-emerald-600 text-white p-6 rounded-xl font-semibold text-center hover:shadow-xl transition-all shadow-lg group"
-            >
-              <div className="text-2xl mb-3">👥</div>
-              Effectif
-            </Link>
-            <Link
-              to="/dashboardCoach/medias"
-              className="bg-gradient-to-r from-purple-600 to-pink-600 text-white p-6 rounded-xl font-semibold text-center hover:shadow-xl transition-all shadow-lg group"
-            >
-              <div className="text-2xl mb-3">📷</div>
-              Médias
-            </Link>
-            <Link
-              to="/dashboardCoach/profilClub"
-              className="bg-gradient-to-r from-orange-basket to-yellow-500 text-white p-6 rounded-xl font-semibold text-center hover:shadow-xl transition-all shadow-lg group"
-            >
-              <div className="text-2xl mb-3">🏠</div>
-              Profil Club
+              Voir tout →
             </Link>
           </div>
-        </div>
 
-        {/* Recent Publications */}
-        <div className="bg-card-light dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-6">
-          <h3 className="text-xl font-bold text-text-primary-light dark:text-text-primary-dark mb-6 flex items-center gap-3">
-            📝 Publications récentes
-          </h3>
-          <div className="space-y-4">
-            {recentPublications.map((pub) => (
-              <div
-                key={pub.id}
-                className="flex items-center gap-4 p-4 bg-white dark:bg-card-dark rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-all"
+          {publications.length === 0 ? (
+            <div className="px-5 py-8 text-center">
+              <p className="text-sm text-text-secondary-light dark:text-text-secondary-dark mb-3">
+                Aucune publication pour l'instant.
+              </p>
+              <Link
+                to="/dashboardCoach/publication"
+                className="inline-block px-4 py-2 rounded-lg bg-orange-basket text-white text-xs font-bold hover:opacity-90 transition"
               >
-                <div className="w-12 h-12 bg-blue-text/20 rounded-lg flex items-center justify-center text-xl font-bold">
-                  {pub.type === "Résultat"
-                    ? "🏆"
-                    : pub.type === "Planning"
-                      ? "📅"
-                      : "📰"}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h4 className="font-semibold text-text-primary-light dark:text-text-primary-dark truncate">
-                    {pub.titre}
-                  </h4>
-                  <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark">
-                    {pub.temps}
-                  </p>
-                </div>
-                <Link
-                  to="/dashboardCoach/publication"
-                  className="text-blue-text hover:underline text-sm font-medium"
-                >
-                  Voir
-                </Link>
-              </div>
-            ))}
-          </div>
-          <div className="mt-6 pt-6 border-t border-border-light dark:border-border-dark">
-            <Link
-              to="/dashboardCoach/publication"
-              className="text-blue-text hover:underline font-semibold flex items-center gap-2"
-            >
-              Voir toutes →
-            </Link>
-          </div>
+                Créer la première →
+              </Link>
+            </div>
+          ) : (
+            <ul className="divide-y divide-border-light dark:divide-border-dark">
+              {publications.map((pub) => {
+                const badge = STATUT_BADGE[pub.statut] ?? STATUT_BADGE.publie;
+                return (
+                  <li
+                    key={pub.id}
+                    className="flex items-center gap-3 px-5 py-3 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors"
+                  >
+                    <span className="text-xl shrink-0">
+                      {TYPE_ICON[pub.type] ?? "📰"}
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-text-primary-light dark:text-text-primary-dark truncate">
+                        {pub.titre}
+                      </p>
+                      <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark">
+                        {new Date(pub.created_at).toLocaleDateString("fr-FR")}
+                      </p>
+                    </div>
+                    <span
+                      className={`text-xs px-2.5 py-1 rounded-full font-semibold shrink-0 ${badge.cls}`}
+                    >
+                      {badge.label}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
-      </main>
+
+        {/* Accès rapides */}
+        <div className="flex flex-col gap-3">
+          <h2 className="font-bold text-text-primary-light dark:text-text-primary-dark px-1">
+            Accès rapides
+          </h2>
+          {[
+            {
+              to: "/dashboardCoach/publication",
+              icon: "🚀",
+              label: "Nouvelle publication",
+            },
+            {
+              to: "/dashboardCoach/effectif",
+              icon: "👥",
+              label: "Gérer l'effectif",
+            },
+            {
+              to: "/dashboardCoach/staff",
+              icon: "🧑‍🏫",
+              label: "Gérer le staff",
+            },
+            {
+              to: "/dashboardCoach/medias",
+              icon: "📷",
+              label: "Ajouter des médias",
+            },
+            {
+              to: "/dashboardCoach/profilClub",
+              icon: "🏠",
+              label: "Profil du club",
+            },
+          ].map(({ to, icon, label }) => (
+            <Link
+              key={to}
+              to={to}
+              className="flex items-center gap-3 px-4 py-3 rounded-xl border border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark text-sm font-medium text-text-secondary-light dark:text-text-secondary-dark hover:border-orange-basket hover:text-orange-basket transition-all"
+            >
+              <span className="text-lg">{icon}</span>
+              {label}
+            </Link>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StatCard({ icon, label, value, sub }) {
+  return (
+    <div className="bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark rounded-xl p-4 flex flex-col gap-1">
+      <div className="flex items-center gap-2 text-text-secondary-light dark:text-text-secondary-dark text-xs font-medium uppercase tracking-wide">
+        <span>{icon}</span>
+        <span>{label}</span>
+      </div>
+      <p className="text-2xl font-black text-text-primary-light dark:text-text-primary-dark">
+        {value}
+      </p>
+      <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark">
+        {sub}
+      </p>
     </div>
   );
 }

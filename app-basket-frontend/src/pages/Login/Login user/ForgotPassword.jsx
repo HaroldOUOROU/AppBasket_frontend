@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 export default function ForgotPassword() {
+  const location = useLocation();
   const [email, setEmail] = useState("");
   const [envoye, setEnvoye] = useState(false);
 
@@ -57,7 +58,11 @@ export default function ForgotPassword() {
                   Envoyer le lien de réinitialisation →
                 </button>
                 <Link
-                  to="/loginVisiteur"
+                  to={
+                    location.state?.type === "coach"
+                      ? "/loginCoach"
+                      : "/loginVisiteur"
+                  }
                   className="text-center text-sm text-gray-400 hover:text-gray-400 transition-colors"
                 >
                   ← Retour à la page de connexion
@@ -88,7 +93,11 @@ export default function ForgotPassword() {
                   </button>
                 </p>
                 <Link
-                  to="/login"
+                  to={
+                    location.state?.type === "coach"
+                      ? "/loginCoach"
+                      : "/loginVisiteur"
+                  }
                   className="w-full py-3 rounded-lg bg-blue-600 text-white text-sm font-bold hover:bg-blue-500 transition-colors text-center"
                 >
                   Retour à la connexion
