@@ -367,6 +367,17 @@ export default function Accueil() {
                             className="w-full h-full object-cover"
                           />
                         )}
+                        {club.statut && (
+                          <span
+                            className={`absolute top-0 left-0 px-2.5 py-1 text-[11px] font-semibold ${
+                              club.statut === "Académie"
+                                ? "bg-blue-text text-white"
+                                : "bg-orange-basket text-blue-text"
+                            }`}
+                          >
+                            {club.statut}
+                          </span>
+                        )}
                         {club.logo && (
                           <img
                             src={club.logo}
@@ -376,16 +387,9 @@ export default function Accueil() {
                         )}
                       </div>
                       <div className="p-3">
-                        <div className="flex items-center justify-between mb-1">
-                          <h3 className="font-bold text-sm text-text-primary-light dark:text-text-primary-dark">
-                            {club.nom}
-                          </h3>
-                          {club.statut && (
-                            <span className="text-[10px] px-2 py-0.5 rounded-full font-medium bg-orange-basket/15 text-orange-basket">
-                              {club.statut}
-                            </span>
-                          )}
-                        </div>
+                        <h3 className="font-bold text-sm text-text-primary-light dark:text-text-primary-dark mb-1">
+                          {club.nom}
+                        </h3>
                         <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark mb-3">
                           📍 {club.ville}
                         </p>
@@ -449,9 +453,6 @@ export default function Accueil() {
                             : ""
                         }
                       >
-                        <span className="text-[10px] font-semibold text-blue-text uppercase">
-                          {pub.type}
-                        </span>
                         {/* Si non connecté → clic redirige vers login */}
                         {isConnected ? (
                           <Link
@@ -540,9 +541,6 @@ export default function Accueil() {
 
             <div className="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-8">
               <div className="max-w-2xl">
-                <span className="text-[10px] uppercase tracking-[0.3em] text-orange-200 font-bold">
-                  Clubs & Organisations
-                </span>
                 <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-white mt-3 leading-tight">
                   Vous gérez un club ?
                 </h2>

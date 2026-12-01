@@ -81,7 +81,6 @@ export default function VueEffectif() {
                   { label: "Filles", val: totalFilles },
                 ].map(({ label, val }) => (
                   <div key={label} className="bg-white dark:bg-card-dark rounded-2xl border border-border-light dark:border-border-dark p-5 text-center">
-                    <p className="text-xs uppercase tracking-widest text-text-secondary-light dark:text-text-secondary-dark mb-2">{label}</p>
                     <p className="text-3xl font-black text-text-primary-light dark:text-text-primary-dark">{val}</p>
                   </div>
                 ))}

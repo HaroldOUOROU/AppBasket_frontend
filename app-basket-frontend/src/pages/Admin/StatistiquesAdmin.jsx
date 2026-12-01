@@ -1,13 +1,10 @@
 import { useEffect, useState } from "react";
 import { adminApi } from "../../services/api";
 
-function StatCard({ label, value, sub, icon }) {
+function StatCard({ value, sub, icon }) {
   return (
     <div className="bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark rounded-xl p-5 flex flex-col gap-2">
       <div className="flex items-center justify-between">
-        <span className="text-xs text-text-secondary-light dark:text-text-secondary-dark font-medium uppercase tracking-wide">
-          {label}
-        </span>
         <span className="text-xl">{icon}</span>
       </div>
       <p className="text-3xl font-black text-text-primary-light dark:text-text-primary-dark">

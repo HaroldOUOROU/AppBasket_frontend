@@ -133,18 +133,12 @@ export default function VueApropos() {
           {/* Mission + Histoire */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="bg-card-light dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-5">
-              <h3 className="text-xs font-bold text-orange-basket uppercase tracking-widest mb-3">
-                🏀 Mission
-              </h3>
               <p className="text-sm text-text-secondary-light dark:text-text-secondary-dark leading-relaxed">
                 {club.mission || "Aucune mission renseignée pour le moment."}
               </p>
             </div>
 
             <div className="bg-card-light dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-5">
-              <h3 className="text-xs font-bold text-orange-basket uppercase tracking-widest mb-3">
-                📖 Histoire
-              </h3>
               <p className="text-sm text-text-secondary-light dark:text-text-secondary-dark leading-relaxed">
                 {club.vision || "Aucune histoire renseignée pour le moment."}
               </p>
@@ -159,9 +153,6 @@ export default function VueApropos() {
               { label: "Arène", valeur: club.arena_name || "—" },
             ].map(({ label, valeur }) => (
               <div key={label} className="bg-card-light dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-4 text-center">
-                <p className="text-[10px] text-text-secondary-light dark:text-text-secondary-dark uppercase tracking-widest mb-1">
-                  {label}
-                </p>
                 <p className="text-sm font-bold text-text-primary-light dark:text-text-primary-dark">
                   {valeur}
                 </p>
@@ -170,9 +161,6 @@ export default function VueApropos() {
             {/* Horaires d'entraînement */}
             {club.training_schedule && (
               <div className="bg-card-light dark:bg-card-dark rounded-xl border border-orange-basket/30 p-4 text-center col-span-2 sm:col-span-1">
-                <p className="text-[10px] text-text-secondary-light dark:text-text-secondary-dark uppercase tracking-widest mb-1">
-                  🕐 Entraînements
-                </p>
                 <p className="text-xs font-bold text-text-primary-light dark:text-text-primary-dark leading-snug">
                   {club.training_schedule}
                 </p>
@@ -225,9 +213,6 @@ export default function VueApropos() {
                 { label: "Équipes engagées", valeur: effectif.length },
               ].map((item) => (
                 <div key={item.label} className="bg-card-light dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-4">
-                  <p className="text-[10px] uppercase tracking-widest text-text-secondary-light dark:text-text-secondary-dark mb-2">
-                    {item.label}
-                  </p>
                   <p className="text-2xl font-black">{item.valeur}</p>
                 </div>
               ))}
@@ -269,9 +254,6 @@ export default function VueApropos() {
                 {Object.entries(resumePalmares).map(([type, count]) => (
                   <div key={type} className="bg-card-light dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark p-4 text-center">
                     <span className="text-2xl">🏆</span>
-                    <p className="text-[10px] text-text-secondary-light dark:text-text-secondary-dark uppercase tracking-widest mt-2 mb-1">
-                      {type}
-                    </p>
                     <p className="text-lg font-black">{count} titre{count > 1 ? "s" : ""}</p>
                   </div>
                 ))}

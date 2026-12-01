@@ -33,6 +33,93 @@
   --font-display: "Lexend", sans-serif;
 }
 
+/* ── Typographies des variantes de la page d'accueil ───────────── */
+/* Une paire titre/texte par direction graphique, pour pouvoir les  */
+/* comparer côte à côte avant de trancher.                          */
+.police-affiche-titre {
+  font-family: "Anton", system-ui, sans-serif;
+  letter-spacing: -0.01em;
+}
+.police-affiche-texte {
+  font-family: "Archivo", system-ui, sans-serif;
+}
+.police-presse-titre {
+  font-family: "Fraunces", Georgia, serif;
+}
+.police-presse-texte {
+  font-family: "Karla", system-ui, sans-serif;
+}
+
+/* ── Parquet ───────────────────────────────────────────────────── */
+/* Bois dégraissé, tirant sur le graphite : les joints et le veinage  */
+/* portent la matière, pas la couleur. Teintes neutres pour ne pas    */
+/* concurrencer l'orange de la marque ni réchauffer la page.          */
+.fond-parquet {
+  background-color: #b9b2a6;
+  background-image:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.26) 0 2px, transparent 2px 148px),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.14) 0 2px, transparent 2px 94px),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.05) 0 1px, transparent 1px 6px),
+    linear-gradient(180deg, #c2bbaf 0%, #9d968b 100%);
+}
+
+.dark .fond-parquet {
+  background-color: #2b2a27;
+  background-image:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.62) 0 2px, transparent 2px 148px),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.4) 0 2px, transparent 2px 94px),
+    repeating-linear-gradient(0deg, rgba(226, 232, 240, 0.028) 0 1px, transparent 1px 6px),
+    linear-gradient(180deg, #33322e 0%, #191917 100%);
+}
+
+/* Assombrissement des bords, pour que le texte tienne au centre */
+.voile-parquet {
+  background: radial-gradient(130% 95% at 50% 35%, transparent 40%, rgba(0, 0, 0, 0.5) 100%);
+}
+
+.dark .voile-parquet {
+  background: radial-gradient(130% 95% at 50% 35%, transparent 34%, rgba(0, 0, 0, 0.74) 100%);
+}
+
+/* Tracés du terrain : des lignes peintes au sol, pas un effet de style */
+.trace-terrain {
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.dark .trace-terrain {
+  border-color: rgba(255, 255, 255, 0.13);
+}
+
+/* Panneaux posés sur le sol : fonds pleins, bordure franche, coins
+   arrondis. Aucune transparence ni flou : la lisibilité ne se négocie pas.
+   Le rayon reprend celui du reste du site (rounded-xl). */
+.panneau-terrain {
+  background-color: #ffffff;
+  border: 1px solid #cfc9bd;
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+
+.dark .panneau-terrain {
+  background-color: #14171c;
+  border-color: #39414c;
+}
+
+/* Carte posée à l'intérieur d'un panneau : un cran plus clair que son
+   hôte en sombre, un cran plus sourd en clair, pour se détacher sans
+   ombre portée. */
+.carte-terrain {
+  background-color: #f4f1ea;
+  border: 1px solid #cfc9bd;
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+
+.dark .carte-terrain {
+  background-color: #1a1f26;
+  border-color: #39414c;
+}
+
 /* Styles de base appliqués sur toute la page */
 /* html,
 body {

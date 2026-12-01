@@ -56,9 +56,6 @@ export default function DashboardAdminHome() {
                 key={k.label}
                 className="bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark rounded-xl p-5"
               >
-                <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark font-medium uppercase tracking-wide">
-                  {k.label}
-                </p>
                 <p className="text-3xl font-black text-text-primary-light dark:text-text-primary-dark mt-1">
                   {k.value}
                 </p>

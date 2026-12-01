@@ -7,7 +7,13 @@ import AnnuaireClub from "./pages/visiteur/AnnuaireClub";
 import Actualite from "./pages/visiteur/Actualite";
 import MonCompte from "./pages/visiteur/MonCompte";
 import PublicationDetail from "./pages/visiteur/PublicationDetail";
-import SplashScreen from "./components/SplashScreen";
+
+// Variantes graphiques de l'accueil, en cours d'arbitrage
+import VariantesAccueil from "./pages/visiteur/accueil/VariantesAccueil";
+import AccueilAffiche from "./pages/visiteur/accueil/AccueilAffiche";
+import AccueilPresse from "./pages/visiteur/accueil/AccueilPresse";
+import AccueilParquet from "./pages/visiteur/accueil/AccueilParquet";
+import SplashScreen from "./components/Splashscreen";
 
 // Pages club
 import VueInfos from "./pages/visiteur/SectionClub/VueClubApropos";
@@ -15,7 +21,7 @@ import VueEffectif from "./pages/visiteur/SectionClub/VueEffectif";
 import VuePalmares from "./pages/visiteur/SectionClub/VuePalmares";
 import VueMedias from "./pages/visiteur/SectionClub/VueMedia";
 import VueStaff from "./pages/visiteur/SectionClub/VueStaff";
-import VueJoueurPhare from "./pages/visiteur/SectionClub/vueJoueurphare.jsx";
+import VueJoueurPhare from "./pages/visiteur/SectionClub/VueJoueurPhare.jsx";
 
 // Pages coach
 import Dashboard from "./components/DashboardCoach";
@@ -32,14 +38,14 @@ import CoachProfil from "./pages/coach/infos/CoachProfil";
 
 // Pages admin
 import DashboardAdmin from "./components/DashboardAdmin";
-import DashboardAdminHome from "./pages/admin/DashboardAdminHome";
-import CoachValidation from "./pages/admin/CoachValidation";
-import UsersAdmin from "./pages/admin/UsersAdmin";
-import ModerationAdmin from "./pages/admin/ModerationAdmin";
-import ClubsAdmin from "./pages/admin/ClubsAdmin";
-import StatistiquesAdmin from "./pages/admin/StatistiquesAdmin";
-import AuditLogAdmin from "./pages/admin/AuditLogAdmin";
-import ParametresAdmin from "./pages/admin/ParametresAdmin";
+import DashboardAdminHome from "./pages/Admin/DashboardAdminHome";
+import CoachValidation from "./pages/Admin/CoachValidation";
+import UsersAdmin from "./pages/Admin/UsersAdmin";
+import ModerationAdmin from "./pages/Admin/ModerationAdmin";
+import ClubsAdmin from "./pages/Admin/ClubsAdmin";
+import StatistiquesAdmin from "./pages/Admin/StatistiquesAdmin";
+import AuditLogAdmin from "./pages/Admin/AuditLogAdmin";
+import ParametresAdmin from "./pages/Admin/ParametresAdmin";
 
 // Login and register
 import LoginVisiteur from "./pages/Login/Login user/LoginVisiteur.jsx";
@@ -69,6 +75,10 @@ function App() {
 
         {/* Visiteur */}
         <Route path="/accueil" element={<Accueil />} />
+        <Route path="/accueil/variantes" element={<VariantesAccueil />} />
+        <Route path="/accueil/affiche" element={<AccueilAffiche />} />
+        <Route path="/accueil/presse" element={<AccueilPresse />} />
+        <Route path="/accueil/parquet" element={<AccueilParquet />} />
         <Route path="/actualites" element={<Actualite />} />
         <Route path="/clubs" element={<AnnuaireClub />} />
         <Route path="/mon-compte" element={<MonCompte />} />

@@ -48,9 +48,6 @@ export default function Footer() {
         </div>
 
         <div className="flex flex-col gap-4">
-          <h4 className="text-xs font-bold tracking-widest text-text-primary-light dark:text-text-primary-dark uppercase">
-            Plateforme
-          </h4>
           <ul className="flex flex-col gap-3">
             {plateforme.map(({ label, to }) => (
               <li key={label}>
@@ -66,9 +63,6 @@ export default function Footer() {
         </div>
 
         <div className="flex flex-col gap-4">
-          <h4 className="text-xs font-bold tracking-widest text-text-primary-light dark:text-text-primary-dark uppercase">
-            Ressources
-          </h4>
           <ul className="flex flex-col gap-3">
             {ressources.map(({ label, to }) => (
               <li key={label}>
@@ -84,9 +78,6 @@ export default function Footer() {
         </div>
 
         <div className="flex flex-col gap-4">
-          <h4 className="text-xs font-bold tracking-widest text-text-primary-light dark:text-text-primary-dark uppercase">
-            Suivez-nous
-          </h4>
           <div className="flex items-center gap-3">
             {reseaux.map(({ icone: Icone, label }) => (
               <button

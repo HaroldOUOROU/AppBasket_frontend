@@ -261,12 +261,11 @@ export default function DashboardHome() {
   );
 }
 
-function StatCard({ icon, label, value, sub }) {
+function StatCard({ icon, value, sub }) {
   return (
     <div className="bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark rounded-xl p-4 flex flex-col gap-1">
       <div className="flex items-center gap-2 text-text-secondary-light dark:text-text-secondary-dark text-xs font-medium uppercase tracking-wide">
         <span>{icon}</span>
-        <span>{label}</span>
       </div>
       <p className="text-2xl font-black text-text-primary-light dark:text-text-primary-dark">
         {value}

@@ -105,10 +105,6 @@ function Home() {
                 shadow-lg shadow-blue-text/20 
                 hover:shadow-xl hover:shadow-orange-basket/40 hover:-translate-y-1 transition-all">
                 <div>
-                  <h3 className="text-[10px] uppercase tracking-[0.3em] text-blue-text dark:text-white font-bold">
-                    Clubs & Organisations
-                  </h3>
-
                   <h2 className="text-3xl font-black mt-4  text-blue-text ">
                     Vous gérez un club ?
                   </h2>

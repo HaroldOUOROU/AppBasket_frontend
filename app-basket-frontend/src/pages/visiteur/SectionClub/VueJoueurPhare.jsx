@@ -104,7 +104,6 @@ export default function VueJoueurPhare() {
                         { label: "Poids", val: actif.weight_kg ? `${actif.weight_kg} kg` : "—" },
                       ].map(({ label, val }) => (
                         <div key={label} className="rounded-xl bg-bg-light dark:bg-bg-dark border border-border-light dark:border-border-dark p-3 text-center">
-                          <p className="text-[10px] uppercase tracking-widest text-text-secondary-light dark:text-text-secondary-dark mb-1">{label}</p>
                           <p className="text-sm font-black text-text-primary-light dark:text-text-primary-dark">{val}</p>
                         </div>
                       ))}
@@ -129,7 +128,6 @@ export default function VueJoueurPhare() {
 
                     {actif.accomplissements?.length > 0 && (
                       <div>
-                        <h4 className="text-xs font-bold uppercase tracking-widest text-orange-basket mb-2">Accomplissements</h4>
                         <ul className="space-y-1">
                           {actif.accomplissements.map(a => (
                             <li key={a.id} className="flex items-center gap-2 text-sm text-text-primary-light dark:text-text-primary-dark">

@@ -346,9 +346,6 @@ export default function ProfilClubDashboard() {
 
                 {/* Réseaux de contact du coach */}
                 <div>
-                  <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark mb-3 font-semibold uppercase tracking-widest">
-                    📞 Contact du coach
-                  </p>
                   <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark mb-3">
                     Renseignez uniquement les réseaux sur lesquels vous souhaitez être contacté.
                   </p>

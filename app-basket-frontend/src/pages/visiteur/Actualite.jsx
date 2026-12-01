@@ -167,9 +167,6 @@ function ActualiteConnectee() {
           {/* ── Sidebar gauche (desktop) ── */}
           <aside className="hidden sm:block sm:col-span-3">
             <div className="bg-card-light dark:bg-card-dark rounded-2xl border border-border-light dark:border-border-dark p-4 sticky top-20">
-              <p className="text-xs font-black uppercase tracking-widest text-text-secondary-light dark:text-text-secondary-dark mb-4">
-                Mes clubs
-              </p>
               <ClubsSidebar mesClubs={mesClubs} clubFilter={clubFilter} setClubFilter={setClubFilter} loading={loading} />
             </div>
           </aside>
@@ -225,10 +222,6 @@ function ActualiteConnectee() {
           {/* ── Sidebar droite ── */}
           <aside className="hidden sm:block sm:col-span-3">
             <div className="bg-card-light dark:bg-card-dark rounded-2xl border border-border-light dark:border-border-dark p-4 sticky top-20">
-              <p className="text-xs font-black uppercase tracking-widest text-text-secondary-light dark:text-text-secondary-dark mb-4">
-                Découvrir des clubs
-              </p>
-
               {loading ? (
                 <div className="space-y-3">
                   {[1, 2, 3].map(i => <div key={i} className="h-12 rounded-xl bg-gray-200 dark:bg-gray-800 animate-pulse" />)}
